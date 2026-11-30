@@ -69,10 +69,8 @@ body:has(.rz-root) {
   margin-top: 0;
 }
 
-.rz-field-root:has(.rz-label + .rz-field-hint) {
-  .rz-field-label {
-    margin-bottom: 0;
-  }
+.rz-field-label:has(+ .rz-field-hint) {
+  margin-bottom: 0;
 }
 
 .rz-field-root[disabled] {
