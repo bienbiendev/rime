@@ -5,9 +5,7 @@
   import type { ActivePanel } from '#lib/panel/context/livePanel.svelte.js';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import Form from '@lucide/svelte/icons/form';
-  import Laptop from '@lucide/svelte/icons/laptop';
   import Save from '@lucide/svelte/icons/save';
-  import Smartphone from '@lucide/svelte/icons/smartphone';
   import X from '@lucide/svelte/icons/x';
   import Button from '../../ui/button/button.svelte';
   import SpinLoader from '../../ui/spin-loader/SpinLoader.svelte';
@@ -20,15 +18,8 @@
     /** Shows or hides the whole document's form; `null` before one was opened. */
     toggleRootPanel: (() => void) | null;
     activePanel: ActivePanel | null;
-    currentDevice: 'desktop' | 'mobile';
   };
-  let {
-    forms,
-    onClose,
-    toggleRootPanel,
-    activePanel,
-    currentDevice = $bindable('desktop')
-  }: Props = $props();
+  let { forms, onClose, toggleRootPanel, activePanel }: Props = $props();
 
   const formsWithChanges = $derived(Object.values(forms).filter((form) => form.canSubmit));
   const isProcessing = $derived(Object.values(forms).some((form) => form.processing));
@@ -76,23 +67,6 @@
       aria-label={t__('common.document_form')}
     />
   {/if}
-
-  <Button
-    onclick={() => (currentDevice = 'mobile')}
-    variant={currentDevice === 'mobile' ? 'secondary' : 'ghost'}
-    size="icon"
-    icon={Smartphone}
-    aria-label={t__('common.preview_mobile')}
-    aria-pressed={currentDevice === 'mobile'}
-  />
-  <Button
-    onclick={() => (currentDevice = 'desktop')}
-    variant={currentDevice === 'desktop' ? 'secondary' : 'ghost'}
-    size="icon"
-    icon={Laptop}
-    aria-label={t__('common.preview_desktop')}
-    aria-pressed={currentDevice === 'desktop'}
-  />
 
   <Button
     onclick={saveAll}

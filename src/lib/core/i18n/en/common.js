@@ -69,6 +69,7 @@ export default {
   or: 'or',
   order_updated: 'Order updated',
   passwordResetLinkSent: 'An email has been sent to $1 with instructions to reset the password',
+  preview_actual_size: 'Actual size',
   preview_desktop: 'Desktop preview',
   preview_mobile: 'Mobile preview',
   published: 'Published',

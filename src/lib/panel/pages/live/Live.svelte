@@ -8,6 +8,7 @@
   import LiveEditPanel from '#lib/panel/components/sections/live/LiveEditPanel.svelte';
   import Commands from '#lib/panel/components/sections/commands/Commands.svelte';
   import LiveFloatingUI from '#lib/panel/components/sections/live/LiveFloatingUI.svelte';
+  import LivePreviewControls from '#lib/panel/components/sections/live/LivePreviewControls.svelte';
   import { Pane, PaneGroup, PaneResizer } from '#lib/panel/components/ui/pane/index.js';
   import { Toaster } from '#lib/panel/components/ui/sonner/index.js';
   import SpinLoader from '#lib/panel/components/ui/spin-loader/SpinLoader.svelte';
@@ -214,6 +215,28 @@
 
   let currentDevice = $state<'mobile' | 'desktop'>('mobile');
 
+  // The desktop page is never narrower than this: a smaller pane shows it scaled down
+  const DESKTOP_WIDTH = 1440;
+  const DESKTOP_RATIO = 16 / 10;
+
+  // The room the preview has in its pane
+  let stageWidth = $state(0);
+  let stageHeight = $state(0);
+  // On, the desktop preview is scaled down to the pane; off, it is shown at 100% and the pane scrolls
+  let fit = $state(true);
+
+  // The widest 16/10 frame the pane holds
+  const fitWidth = $derived(Math.min(stageWidth, stageHeight * DESKTOP_RATIO));
+
+  // The page's own width and ratio, and the scale it is shown at
+  const frame = $derived.by(() => {
+    if (currentDevice === 'mobile') {
+      return { width: 320, ratio: 2 / 3.3, scale: 1.25 };
+    }
+    const width = Math.max(DESKTOP_WIDTH, fitWidth);
+    return { width, ratio: DESKTOP_RATIO, scale: fit ? fitWidth / width : 1 };
+  });
+
   // Expose active panel state to all child components (LiveEditPanel etc.)
   setLivePanelContext({
     get activePanel() {
@@ -258,7 +281,6 @@
     <Toaster />
 
     <LiveFloatingUI
-      bind:currentDevice
       forms={panelForms}
       onClose={closeActivePanel}
       {activePanel}
@@ -283,7 +305,25 @@
 
       <PaneResizer />
       <Pane class="rz-live-container__pane-right" defaultSize={70}>
-        <iframe class={currentDevice} bind:this={iframe} title="edit" src={data.src}></iframe>
+        <LivePreviewControls
+          bind:currentDevice
+          bind:fit
+          canZoom={currentDevice === 'desktop' && fitWidth < DESKTOP_WIDTH}
+        />
+        <div
+          class="rz-live-container__stage"
+          bind:clientWidth={stageWidth}
+          bind:clientHeight={stageHeight}
+        >
+          <div
+            class="rz-live-container__frame"
+            style:--frame-width="{frame.width}px"
+            style:--frame-ratio={frame.ratio}
+            style:--frame-scale={frame.scale}
+          >
+            <iframe bind:this={iframe} title="edit" src={data.src}></iframe>
+          </div>
+        </div>
       </Pane>
     </PaneGroup>
   </div>
@@ -295,36 +335,37 @@
   }
   :global(.rz-live-container__pane-right) {
     position: relative;
-    gap: var(--rz-size-6);
+    gap: var(--rz-size-4);
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: flex-start;
     height: 100vh;
+    padding: var(--rz-size-4);
     background-color: var(--rz-bg-page);
   }
 
-  .rz-live-container iframe {
-    transform-origin: center 0;
-  }
-
-  .rz-live-container iframe.mobile {
-    width: 320px;
-    aspect-ratio: 2 / 3.3;
-    scale: 1.25;
-    transform: translateY(-6.25vh);
-  }
-
-  :global(.rz-live-container__pane-right):has(iframe.mobile) {
+  /* The room left under the controls; it scrolls when the frame is larger */
+  .rz-live-container__stage {
+    flex: 1;
+    align-self: stretch;
+    min-height: 0;
     display: flex;
-    justify-content: center;
-    align-items: center;
+    overflow: auto;
   }
 
-  .rz-live-container iframe.desktop {
-    width: 100%;
-    height: 100%;
-    padding: var(--rz-size-6);
+  /* The frame takes the room of its scaled iframe, centred in the stage */
+  .rz-live-container__frame {
+    flex-shrink: 0;
+    margin: auto;
+    width: calc(var(--frame-width) * var(--frame-scale));
+    aspect-ratio: var(--frame-ratio);
+  }
+
+  .rz-live-container__frame iframe {
+    width: var(--frame-width);
+    aspect-ratio: var(--frame-ratio);
+    scale: var(--frame-scale);
+    transform-origin: 0 0;
   }
 
   .rz-live-container__overlay {

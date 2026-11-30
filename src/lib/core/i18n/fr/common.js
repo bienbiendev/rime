@@ -71,6 +71,7 @@ export default {
   order_updated: 'Ordre mis à jour',
   passwordResetLinkSent:
     'Un email a été envoyé à $1 avec les instructions pour réinitialiser le mot de passe',
+  preview_actual_size: 'Taille réelle',
   preview_desktop: 'Aperçu ordinateur',
   preview_mobile: 'Aperçu mobile',
   published: 'Publié',
