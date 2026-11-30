@@ -51,9 +51,10 @@ export const areaHooks: Partial<Record<HookTiming, AnyHook[]>> = {
     buildOriginalDocConfigMap,
     resolveContentOwner,
     when(isVersioned, versions.defineVersionOperation),
+    // From here the update writes one version row in place: a new version's is the copy this
+    // makes. Every hook below that compares the data with `originalDoc` compares it with that row.
     when(isVersioned, versions.handleNewVersion),
-    // Below `handleNewVersion`, which reads the submission as sent, and above `buildDataConfigMap`,
-    // whose keys are the paths the write may touch.
+    // Above `buildDataConfigMap`, whose keys are the paths the write may touch.
     metas.stampUpdatedBy,
     completeNewRows,
     setDefaultValues,
@@ -63,5 +64,5 @@ export const areaHooks: Partial<Record<HookTiming, AnyHook[]>> = {
     when(isVersioned, versions.demoteOtherVersions)
   ],
 
-  afterUpdate: [when(hasUrl, url.syncAreaUrl)]
+  afterUpdate: [when(isVersioned, versions.finishNewVersion), when(hasUrl, url.syncAreaUrl)]
 };

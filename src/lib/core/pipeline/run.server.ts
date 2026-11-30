@@ -385,68 +385,67 @@ export const runUpdate = async <
   reread: (ctx: { written: any; config: C; context: OperationContext<S> }) => Promise<T>;
 }): Promise<T> => {
   const { event, where } = args;
+  const undo: UndoStep[] = args.context.undo ?? [];
 
   // 1. beforeOperation
-  let context = await runBeforeOperation<S>({
+  const authorized = await runBeforeOperation<S>({
     config: args.config,
     event,
     operation: 'update',
-    context: args.context
+    context: { ...args.context, undo }
   });
 
-  // 2. beforeUpdate — may rewrite data, context and config
-  const beforeUpdate = await runDataHooks<S, Dic, C>({
-    hooks: args.config.$hooks?.beforeUpdate,
-    data: args.data,
-    config: args.config,
-    event,
-    operation: 'update',
-    context
-  });
-  const { data } = beforeUpdate;
-  const config = beforeUpdate.config;
-  context = beforeUpdate.context;
+  // Up to the children, a failure takes back what the hooks wrote, such as a new version's copy
+  const { data, config, context, written } = await undoOnError(undo, async () => {
+    // 2. beforeUpdate — may rewrite data, context and config
+    const { data, config, context } = await runDataHooks<S, Dic, C>({
+      hooks: args.config.$hooks?.beforeUpdate,
+      data: args.data,
+      config: args.config,
+      event,
+      operation: 'update',
+      context: authorized
+    });
 
-  // 3. the before-hooks must have populated all of these
-  assertUpsertContext(context, where, [
-    'configMap',
-    'originalConfigMap',
-    'originalDoc',
-    'contentOwnerId'
-  ]);
+    // 3. the before-hooks must have populated all of these
+    assertUpsertContext(context, where, [
+      'configMap',
+      'originalConfigMap',
+      'originalDoc',
+      'contentOwnerId'
+    ]);
 
-  const incomingPaths = Object.keys(context.configMap!);
+    /**
+     * 3.5. Which rows this write touches, and with what. Here rather than in a hook, so it runs
+     * after every data hook, consumer hooks included. The default puts everything on the one row;
+     * `versions` refines it (core/prototype/shared/versions/write-plan.ts).
+     */
+    const plan = versionsWritePlan({ data }, { config, context, operation: 'update' });
 
-  /**
-   * 3.5. Which rows this write touches, and with what. Here rather than in a hook, so it runs
-   * after every data hook, consumer hooks included. The default puts everything on the one row;
-   * `versions` refines it (core/prototype/shared/versions/write-plan.ts).
-   */
-  const plan = versionsWritePlan({ data }, { config, context, operation: 'update' });
+    // `WritePlan.content.id` is optional because an *insert* has no row to name. An update does,
+    // so the invariant is asserted here, once, rather than cast away at each of the two write sites.
+    if (plan.content && !plan.content.id) {
+      throw new RimeError(
+        RimeError.OPERATION_ERROR,
+        `the update plan for ${config.slug} names a content row with no id`
+      );
+    }
 
-  // `WritePlan.content.id` is optional because an *insert* has no row to name. An update does, so
-  // the invariant is asserted here, once, rather than cast away at each of the two write sites.
-  if (plan.content && !plan.content.id) {
-    throw new RimeError(
-      RimeError.OPERATION_ERROR,
-      `the update plan for ${config.slug} names a content row with no id`
-    );
-  }
+    // 4. write the rows the plan names
+    const written = await args.write({ plan: plan as UpdateWritePlan, config, context });
 
-  const updatePlan = plan as UpdateWritePlan;
+    // 5. blocks, tree, relations — against the row the content lives on
+    await persistRelational({
+      context,
+      ownerId: context.contentOwnerId!,
+      data,
+      incomingPaths: Object.keys(context.configMap!),
+      adapter: event.locals.rime.adapter,
+      config,
+      locale: args.locale
+    });
 
-  // 4. write the rows the plan names
-  const written = await args.write({ plan: updatePlan, config, context });
-
-  // 5. blocks, tree, relations — against the row the content lives on
-  await persistRelational({
-    context,
-    ownerId: context.contentOwnerId!,
-    data,
-    incomingPaths,
-    adapter: event.locals.rime.adapter,
-    config,
-    locale: args.locale
+    return { data, config, context, written };
   });
 
   // 6. read the saved document back

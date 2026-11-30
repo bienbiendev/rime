@@ -100,7 +100,11 @@ export const collectionHooks: Partial<Record<HookTiming, AnyHook[]>> = {
     when(hasUrl, url.createPaths)
   ],
 
-  afterUpdate: [when(hasUrl, url.syncPaths), when(isUpload, upload.cleanUpReplacedFiles)],
+  afterUpdate: [
+    when(isVersioned, versions.finishNewVersion),
+    when(hasUrl, url.syncPaths),
+    when(isUpload, upload.cleanUpReplacedFiles)
+  ],
 
   beforeUpdate: [
     versions.stripAutoSaveFlag,
@@ -117,12 +121,12 @@ export const collectionHooks: Partial<Record<HookTiming, AnyHook[]>> = {
     when(isAuth, auth.preventUserMutations),
     // Also reads the submission as sent, and overrides the content row core resolved above.
     when(isVersioned, versions.defineVersionOperation),
+    // From here the update writes one version row in place: a new version's is the copy this
+    // makes. Every hook below that compares the data with `originalDoc` compares it with that row.
     when(isVersioned, versions.handleNewVersion),
-    // Between the two: below `handleNewVersion`, which reads the submission *as sent* to work out
-    // what the previous version did not carry, and above `buildDataConfigMap`. The write saves the
-    // blocks, tree items and relations that map holds, so a default for one of them added below it
-    // is dropped in silence; a plain column added below it is written, unchecked by
-    // `validateFields`.
+    // Above `buildDataConfigMap`. The write saves the blocks, tree items and relations that map
+    // holds, so a default for one of them added below it is dropped in silence; a plain column
+    // added below it is written, unchecked by `validateFields`.
     metas.stampUpdatedBy,
     completeNewRows,
     setDefaultValues,

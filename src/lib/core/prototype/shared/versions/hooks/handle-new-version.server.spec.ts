@@ -1,229 +1,256 @@
-import { buildConfigMap } from '#lib/core/pipeline/config-map/index.js';
-import { VERSIONS_OPERATIONS } from '#lib/core/prototype/shared/versions/strategy.js';
-import type { FieldBuilder } from '#lib/core/fields/builders/field-builder.js';
-import { block, blocks } from '#lib/fields/blocks/index.js';
-import { group } from '#lib/fields/group/index.js';
-import { relation } from '#lib/fields/relation/index.js';
-import { richText } from '#lib/fields/rich-text/index.js';
-import { text } from '#lib/fields/text/index.js';
-import { mediaFilePath } from '#lib/core/prototype/collection/upload/disk/medias.server.js';
+import { RimeError } from '#lib/core/errors/index.js';
+import { moveEditLock } from '#lib/core/prototype/shared/metas/lock.server.js';
+import {
+  VERSIONS_OPERATIONS,
+  type VersionOperation
+} from '#lib/core/prototype/shared/versions/strategy.js';
 import type { Dic } from '#lib/util/types.js';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { afterEach, describe, expect, test, vi } from 'vitest';
-import { handleNewVersion } from './handle-new-version.server.js';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  finishNewVersion,
+  handleNewVersion,
+  withCopiedRowIds
+} from './handle-new-version.server.js';
 
 vi.mock('#lib/core/prototype/shared/metas/lock.server.js', () => ({
-  moveEditLock: async () => {}
+  moveEditLock: vi.fn(async () => true)
 }));
 
-/**
- * A new version of `originalDoc` from `data`: what the hook hands on, and the rows it created.
- * `config` adds to the collection's config, `user` makes the request.
- */
-const newVersion = async (
-  fields: FieldBuilder[],
-  originalDoc: Dic,
-  data: Dic,
-  config: Dic = {},
-  user?: Dic
-) => {
-  const created: Dic[] = [];
-  const create = async ({ data }: Dic) => {
-    created.push(data);
-    return { id: 'v2' };
-  };
-  const rime = {
-    collection: () => ({ system: () => ({ create }) }),
-    config: { getLocalesCodes: () => [] }
-  };
+beforeEach(() => {
+  vi.mocked(moveEditLock).mockClear();
+});
 
-  const result = await handleNewVersion({
+// v1 holds one block, b1. Its copy is v2, where b1 is b7.
+const original = {
+  id: 'doc',
+  versionId: 'v1',
+  status: 'published',
+  sections: [{ id: 'b1', type: 'text', text: 'one' }]
+};
+const copied = {
+  ...original,
+  versionId: 'v2',
+  sections: [{ id: 'b7', type: 'text', text: 'one' }]
+};
+
+/** A rime whose versions table copies v1 into v2, and whose reads answer the copy. */
+const fakeRime = () => {
+  const versions = {
+    copy: vi.fn(async () => ({ id: 'v2', rowIds: { b1: 'b7' } })),
+    delete: vi.fn(async () => 'v2')
+  };
+  const findById = vi.fn(async () => copied);
+  const prune = vi.fn(async () => []);
+  return {
+    versions,
+    findById,
+    prune,
+    rime: {
+      adapter: { collection: () => versions },
+      collection: () => ({ system: () => ({ findById, delete: prune }) })
+    }
+  };
+};
+
+/** `handleNewVersion` on `news` for `operation`, with `data` sent by `user`. */
+const run = async (args: {
+  operation: VersionOperation;
+  data: Dic;
+  versions?: Dic;
+  user?: Dic;
+  params?: Dic;
+}) => {
+  const fake = fakeRime();
+  const undo: (() => Promise<void>)[] = [];
+  const result = (await handleNewVersion({
     config: {
       type: 'collection',
       slug: 'news',
-      fields,
-      versions: {},
-      _versions: { slug: 'x' },
-      ...config
+      fields: [],
+      versions: args.versions ?? { draft: true },
+      _versions: { slug: 'news_versions' }
     },
-    event: { locals: { rime, user } },
-    data,
+    event: { locals: { rime: fake.rime, user: args.user } },
+    data: args.data,
     operation: 'update',
     context: {
-      versionOperation: VERSIONS_OPERATIONS.NEW_VERSION,
-      originalDoc,
-      originalConfigMap: buildConfigMap(originalDoc, fields),
-      params: {}
+      versionOperation: args.operation,
+      originalDoc: original,
+      params: { id: 'doc', locale: 'en', ...args.params },
+      undo
     }
-  } as any);
-
-  return { result: result as Dic, created };
+  } as any)) as Dic;
+  return { ...fake, result, undo };
 };
 
-test('a new version keeps the document a rich-text node points at', async () => {
-  const fields = [richText('body'), blocks('sections', [block('text').fields(richText('body'))])];
-  const body = {
-    type: 'doc',
-    content: [{ type: 'resource', attrs: { id: 'p1', title: 'About' } }]
-  };
-  const originalDoc = {
-    id: 'doc',
-    versionId: 'v1',
-    body,
-    sections: [{ id: 'b1', type: 'text', body }]
-  };
-
-  const { created } = await newVersion(fields, originalDoc, {});
-
-  expect(created).toHaveLength(1);
-  expect(created[0].body).toEqual(body);
-  expect(created[0].sections).toEqual([{ type: 'text', body }]);
-});
-
-test('the new row takes the file, and the rest of the update has none to save', async () => {
-  const file = new File(['new'], 'new.txt', { type: 'text/plain' });
-
-  const { result, created } = await newVersion(
-    [text('alt')],
-    { id: 'doc', versionId: 'v1' },
-    {
-      file,
-      alt: 'x'
-    }
-  );
-
-  expect(created[0].file).toBe(file);
-  expect(result.data).toEqual({ alt: 'x' });
-});
-
-describe('who the new row names as its writer', () => {
-  test('a staff member', async () => {
-    const { created } = await newVersion(
-      [text('alt')],
-      { id: 'doc', versionId: 'v1' },
-      { alt: 'B' },
-      {},
-      { id: 's1', isStaff: true }
-    );
-    expect(created[0].updatedBy).toBe('s1');
-  });
-
-  test('nobody for a caller who is not staff, such as an api key: the column names staff', async () => {
-    const { created } = await newVersion(
-      [text('alt')],
-      { id: 'doc', versionId: 'v1' },
-      { alt: 'B' },
-      {},
-      { id: 'app1', isStaff: false }
-    );
-    expect(created[0]).not.toHaveProperty('updatedBy');
-  });
-});
-
-describe('a field the caller may not write', () => {
-  const user = { id: 'u1' };
-  const original = { id: 'doc', versionId: 'v1', alt: 'A', secret: 'S', meta: { note: 'N' } };
-  const fields = [
-    text('alt'),
-    text('secret').access({ update: () => false }),
-    group('meta')
-      .access({ update: () => false })
-      .fields(text('note'))
-  ];
-
-  test('keeps the value of the previous version in the new row', async () => {
-    const { result, created } = await newVersion(
-      fields,
-      original,
-      { alt: 'B', secret: 'leak', meta: { note: 'leak' } },
-      {},
-      user
-    );
-
-    expect(created[0].alt).toBe('B');
-    expect(created[0].secret).toBe('S');
-    expect(created[0].meta).toEqual({ note: 'N' });
-    // The rest of the update gets the submission as sent, for `validateFields` to drop them
-    expect(result.data).toEqual({ alt: 'B', secret: 'leak', meta: { note: 'leak' } });
-  });
-
-  test('keeps the value of the previous version, not the default', async () => {
-    const withDefault = [
-      text('alt'),
-      text('secret')
-        .defaultValue('D')
-        .access({ update: () => false })
-    ];
-    const { created } = await newVersion(
-      withDefault,
-      original,
-      { alt: 'B', secret: 'leak' },
-      {},
-      user
-    );
-
-    expect(created[0].secret).toBe('S');
-  });
-});
-
-test('a denied field inside a stored list row keeps its stored value in the new row', async () => {
-  // Cast: `medias` is only a registered slug in the fixture that declares it.
-  const image = (relation('image') as any).to('medias').access({ update: () => false });
-  const fields = [blocks('layout', [block('hero').fields(text('title'), image)])];
-  const original = {
-    id: 'doc',
-    versionId: 'v1',
-    layout: [
-      {
-        id: 'b1',
-        type: 'hero',
-        title: 'A',
-        image: [{ id: 'r1', relationTo: 'medias', documentId: 'm1' }]
-      }
+describe('a new version', () => {
+  const sent = {
+    sections: [
+      { id: 'b1', type: 'text', text: 'one, edited' },
+      { type: 'text', text: 'two' }
     ]
   };
 
-  const { created } = await newVersion(
-    fields,
-    original,
-    { layout: [{ id: 'b1', type: 'hero', title: 'B' }] },
-    {},
-    { id: 'u1' }
-  );
+  test('is a copy of the row it starts from, made a draft that nobody holds', async () => {
+    const { versions } = await run({ operation: VERSIONS_OPERATIONS.NEW_VERSION, data: sent });
 
-  expect(created[0].layout[0].title).toBe('B');
-  expect(created[0].layout[0].image).toEqual([{ relationTo: 'medias', documentId: 'm1' }]);
+    expect(versions.copy).toHaveBeenCalledWith({
+      id: 'v1',
+      data: { currentlyEditedBy: null, currentlyEditedAt: null, updatedBy: null, status: 'draft' }
+    });
+  });
+
+  test('the update goes on on the copy, the rows it sends naming their copies', async () => {
+    const { result, findById } = await run({
+      operation: VERSIONS_OPERATIONS.NEW_VERSION,
+      data: sent
+    });
+
+    expect(findById).toHaveBeenCalledWith(expect.objectContaining({ id: 'doc', versionId: 'v2' }));
+    expect(result.context.originalDoc).toBe(copied);
+    expect(result.context.contentOwnerId).toBe('v2');
+    expect(result.data.sections).toEqual([
+      { id: 'b7', type: 'text', text: 'one, edited' },
+      { type: 'text', text: 'two' }
+    ]);
+  });
+
+  test('a failed update takes the copy back', async () => {
+    const { undo, versions } = await run({
+      operation: VERSIONS_OPERATIONS.NEW_VERSION,
+      data: sent
+    });
+
+    for (const step of undo) await step();
+    expect(versions.delete).toHaveBeenCalledWith({ id: 'v2' });
+  });
+
+  test('the claim its maker holds on the original goes to the copy', async () => {
+    await run({ operation: VERSIONS_OPERATIONS.NEW_VERSION, data: sent, user: { id: 's1' } });
+
+    expect(moveEditLock).toHaveBeenCalledWith(
+      expect.objectContaining({ doc: original, to: { id: 'doc', versionId: 'v2' }, userId: 's1' })
+    );
+  });
 });
 
-describe('an upload document', () => {
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
-  // Its files live in storage/uploads/medias
-  const medias = { kebab: 'medias', upload: {} };
-
-  /** A version whose file, `a.txt`, is on disk. */
-  const withFileOnDisk = () => {
-    const root = mkdtempSync(join(tmpdir(), 'rime-medias-'));
-    mkdirSync(join(root, 'storage/uploads/medias'), { recursive: true });
-    vi.spyOn(process, 'cwd').mockReturnValue(root);
-    writeFileSync(mediaFilePath(medias, 'a.txt'), 'a');
-    return { id: 'doc', versionId: 'v1', filename: 'a.txt', alt: 'A' };
+describe('a new auto-save', () => {
+  const autoSave = {
+    operation: VERSIONS_OPERATIONS.NEW_AUTO_SAVE_FROM_VERSION,
+    versions: { draft: true, autoSave: true },
+    params: { autoSave: true }
   };
 
-  test('a new version that sends no file keeps the previous one', async () => {
-    const original = withFileOnDisk();
-    const { created } = await newVersion([text('alt')], original, { alt: 'B' }, medias);
-    expect(created[0].file).toBeInstanceOf(File);
-    expect(created[0].file.name).toBe('a.txt');
+  test('copies the row as an auto-save, with the status of the row it starts from', async () => {
+    const { versions, result } = await run({
+      ...autoSave,
+      data: { status: 'draft', title: 'x' },
+      user: { id: 's1' }
+    });
+
+    expect(versions.copy).toHaveBeenCalledWith({
+      id: 'v1',
+      data: { currentlyEditedBy: null, currentlyEditedAt: null, updatedBy: null, isAutoSave: true }
+    });
+    expect(result.data).toEqual({ title: 'x', isAutoSave: true });
   });
 
-  test('a new version from `file: null` has no file', async () => {
-    const original = withFileOnDisk();
-    const { created } = await newVersion([text('alt')], original, { file: null }, medias);
-    expect(created[0].file).toBeNull();
+  test('belongs to a user: without one, nothing is copied', async () => {
+    const fake = run({ ...autoSave, data: {} });
+
+    await expect(fake).rejects.toMatchObject({ code: RimeError.UNAUTHORIZED });
+  });
+});
+
+test('a version written in place is the row it was read from, and nothing is copied', async () => {
+  const { versions, result } = await run({
+    operation: VERSIONS_OPERATIONS.UPDATE_VERSION,
+    data: { title: 'x' }
+  });
+
+  expect(versions.copy).not.toHaveBeenCalled();
+  expect(result.context.contentOwnerId).toBe('v1');
+  expect(result.data).toEqual({ title: 'x' });
+});
+
+describe('withCopiedRowIds', () => {
+  test('names the copy of each row, at any depth, and leaves every other id as it is', () => {
+    const data = {
+      id: 'doc',
+      menu: [{ id: 't1', _children: [{ id: 't2', page: [{ id: 'r1', documentId: 'p1' }] }] }],
+      sections: [{ id: 'temp-1' }]
+    };
+
+    expect(withCopiedRowIds(data, { t1: 't8', t2: 't9', r1: 'r4' })).toEqual({
+      id: 'doc',
+      menu: [{ id: 't8', _children: [{ id: 't9', page: [{ id: 'r4', documentId: 'p1' }] }] }],
+      sections: [{ id: 'temp-1' }]
+    });
+  });
+});
+
+describe('once a new version is saved', () => {
+  /** `finishNewVersion` after `operation` wrote v2. */
+  const finish = async (operation: VersionOperation, versions: Dic, user?: Dic) => {
+    const fake = fakeRime();
+    const retire = vi.fn(async () => []);
+    fake.rime.collection = () => ({
+      system: () => ({ findById: fake.findById, delete: user ? retire : fake.prune })
+    });
+    await finishNewVersion({
+      config: { type: 'collection', slug: 'news', versions, _versions: { slug: 'news_versions' } },
+      event: { locals: { rime: fake.rime, user } },
+      doc: copied,
+      operation: 'update',
+      context: {
+        versionOperation: operation,
+        originalDoc: copied,
+        contentOwnerId: 'v2',
+        params: {}
+      }
+    } as any);
+    return { ...fake, retire };
+  };
+
+  test('the versions beyond `maxVersions` go, oldest first, a published one kept', async () => {
+    const { prune } = await finish(VERSIONS_OPERATIONS.NEW_VERSION, {
+      draft: true,
+      maxVersions: 3
+    });
+
+    expect(prune).toHaveBeenCalledWith({
+      sort: '-updatedAt',
+      query: {
+        where: { and: [{ ownerId: { equals: 'doc' } }, { status: { not_equals: 'published' } }] }
+      },
+      offset: 3
+    });
+  });
+
+  test("an auto-save retires the caller's other auto-saves of the document", async () => {
+    const { retire } = await finish(
+      VERSIONS_OPERATIONS.NEW_AUTO_SAVE_FROM_VERSION,
+      { draft: true, autoSave: true },
+      { id: 's1' }
+    );
+
+    expect(retire).toHaveBeenCalledWith({
+      query: {
+        where: {
+          and: [
+            { isAutoSave: { equals: true } },
+            { updatedBy: { equals: 's1' } },
+            { ownerId: { equals: 'doc' } },
+            { id: { not_equals: 'v2' } }
+          ]
+        }
+      }
+    });
+  });
+
+  test('a version written in place prunes nothing', async () => {
+    const { prune } = await finish(VERSIONS_OPERATIONS.UPDATE_VERSION, { maxVersions: 3 });
+
+    expect(prune).not.toHaveBeenCalled();
   });
 });

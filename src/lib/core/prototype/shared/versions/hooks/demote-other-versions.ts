@@ -8,8 +8,7 @@ import { VersionOperations } from '#lib/core/prototype/shared/versions/strategy.
  *
  * Runs before the write, as every `beforeUpdate` hook does, and demotes every other version of
  * the document. The one being published is `context.contentOwnerId` — the selected row, or the
- * row `handleNewVersion` has just inserted for a fork, which the write plan will not touch again —
- * and it is left alone. An auto-save carries the status of the row it branched from and
+ * copy `handleNewVersion` made for a new version — and it is left alone. An auto-save carries the status of the row it branched from and
  * publishes nothing, so it is left out.
  *
  * This statement and the write `runUpdate` makes after it are not in one transaction, so a reader

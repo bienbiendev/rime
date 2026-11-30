@@ -196,8 +196,9 @@ export type OperationContext<S extends DocType = 'raw'> = Dic & {
    */
   isSystemOperation?: boolean;
   /**
-   * The writes hooks made outside rime's tables, such as a better-auth user, each as the step that
-   * removes it. A create runs them, newest first, when it fails before its row exists.
+   * The writes hooks made that a failed operation takes back, each as the step that removes it:
+   * a better-auth user, a new version's copy. A create runs them, newest first, when it fails
+   * before its row exists, and an update when it fails before its children are written.
    */
   undo?: UndoStep[];
   /**

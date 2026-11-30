@@ -4,6 +4,7 @@ import type { RawDoc } from '#lib/core/prototype/types.js';
 import { bundles, type HandleDeps } from './rows.server.js';
 import { countPrototypes, findManyPrototypes, readPrototype } from './read.server.js';
 import {
+  copyPrototype,
   deletePrototype,
   insertPrototype,
   updatePrototype,
@@ -32,6 +33,8 @@ export const createCollectionHandle = (deps: HandleDeps): CollectionHandle => {
     count: (args = {}) => countPrototypes(read, { ...args, ...self }),
 
     insert: (args) => insertPrototype(write, { ...args, slug, versions: deps.versions }),
+
+    copy: (args) => copyPrototype(write, { ...args, slug }),
 
     update: (args) => updatePrototype(write, { ...args, slug, versions: deps.versions }),
 

@@ -9,9 +9,8 @@ import { defineVersionUpdateOperation } from '#lib/core/prototype/shared/version
  * names, else the newest with `latest`, else the published one, exactly as a read would. Two
  * groupings follow, and they are what the other hooks read (`VersionOperations`):
  *
- * - a **new-version** operation (`NEW_VERSION`, `NEW_AUTO_SAVE_FROM_VERSION`) is inserted by
- *   `handleNewVersion` before the write plan is built, from the original plus the submission — so
- *   the plan names no content row for it, and the row carries the `status` the body gave it,
+ * - a **new-version** operation (`NEW_VERSION`, `NEW_AUTO_SAVE_FROM_VERSION`) writes a copy of
+ *   that row, which `handleNewVersion` makes. The copy carries the `status` the body gives it,
  *   `draft` by default; an auto-save carries the status of the row it branched from, which is
  *   what it becomes when saved;
  * - `UPDATE_VERSION` writes the row the original was read from. When that write is not an

@@ -1,6 +1,17 @@
 import { RimeError } from '#lib/core/errors/index.js';
+import { create } from '#lib/core/prototype/collection/definition.js';
+import { block, blocks } from '#lib/fields/blocks/index.js';
+import { text } from '#lib/fields/text/index.js';
+import type { Dic } from '#lib/util/types.js';
 import { describe, expect, it, vi } from 'vitest';
-import { runBeforeOperation, runDataHooks, runDocHooks, undoOnError } from './run.server.js';
+import { buildConfigMap } from './config-map/index.js';
+import {
+  runBeforeOperation,
+  runDataHooks,
+  runDocHooks,
+  runUpdate,
+  undoOnError
+} from './run.server.js';
 
 const base = { config: {} as any, event: {} as any, context: { params: {} } };
 
@@ -66,5 +77,61 @@ describe('undoOnError', () => {
 
     await expect(undoOnError(undo, () => Promise.reject(new Error('x')))).rejects.toThrow('x');
     expect(last).toHaveBeenCalled();
+  });
+});
+
+describe('an update that fails before its children are written', () => {
+  const config = create('spec_run_pages', {
+    versions: true,
+    fields: [blocks('sections', [block('paragraph').fields(text('text'))])]
+  });
+  const original = { id: 'p1', versionId: 'v1', sections: [] };
+  const data = { sections: [{ type: 'paragraph', text: 'one' }] };
+
+  /** An update of `original` whose hook made a copy, its undo step `takeBack`. */
+  const update = (takeBack: () => Promise<void>, write: () => Promise<Dic>) => {
+    const madeCopy = async (args: Dic) => {
+      args.context.undo.push(takeBack);
+      return args;
+    };
+    const adapter = {
+      blocks: { create: async () => true },
+      relations: {
+        deleteFromPaths: async () => true,
+        getAll: async () => [],
+        create: async () => true
+      }
+    };
+    return runUpdate({
+      data,
+      config: { ...config, $hooks: { beforeUpdate: [madeCopy] } } as any,
+      event: { locals: { rime: { adapter } } } as any,
+      context: {
+        params: {},
+        isSystemOperation: true,
+        originalDoc: original as any,
+        configMap: buildConfigMap(data, config.fields),
+        originalConfigMap: buildConfigMap(original, config.fields),
+        contentOwnerId: 'v2'
+      },
+      where: 'spec',
+      write,
+      reread: async () => ({ id: 'p1' }) as any
+    });
+  };
+
+  it('takes back what its hooks wrote, then throws the same error', async () => {
+    const takeBack = vi.fn(async () => {});
+    const failure = new Error('write failed');
+
+    await expect(update(takeBack, () => Promise.reject(failure))).rejects.toBe(failure);
+    expect(takeBack).toHaveBeenCalledOnce();
+  });
+
+  it('takes nothing back when it is saved', async () => {
+    const takeBack = vi.fn(async () => {});
+
+    await update(takeBack, async () => ({ id: 'p1' }));
+    expect(takeBack).not.toHaveBeenCalled();
   });
 });

@@ -197,6 +197,15 @@ export interface CollectionHandle extends BaseHandle {
   }): Promise<{ id: string; contentId: string }>;
 
   /**
+   * Copies one row as stored, with everything that hangs off it: its locales rows, its block and
+   * tree rows with theirs, and its relation rows. Each copy gets a new id, and `data` is written
+   * on the copied row. A new version is made this way, from the version it starts from.
+   *
+   * Answers the copy's id, and the id of each row copied under it by the id of its original.
+   */
+  copy(args: { id: string; data?: Dic }): Promise<{ id: string; rowIds: Record<string, string> }>;
+
+  /**
    * Writes the rows a write plan names: the document's own row always, and the content row when
    * the caller names one.
    *

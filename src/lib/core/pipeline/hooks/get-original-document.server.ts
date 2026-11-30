@@ -1,5 +1,8 @@
 import { Hooks } from '#lib/core/pipeline/define-hook.js';
 import { RimeError } from '#lib/core/errors/index.js';
+import type { BuiltArea, BuiltCollection } from '#lib/core/config/types.js';
+import type { OperationContext } from '#lib/core/pipeline/types.js';
+import type { RequestEvent } from '@sveltejs/kit';
 
 /**
  * Loads the document an update is about to change: the row `versionId` names, else the newest
@@ -13,32 +16,35 @@ import { RimeError } from '#lib/core/errors/index.js';
  * The caller's right to update was checked by `authorize`.
  */
 export const getOriginalDocument = Hooks.beforeUpdate(async function getOriginalDocument(args) {
-  const { event, config, context } = args;
-  const { rime } = event.locals;
-  const { id, locale, versionId, latest } = context.params;
+  const originalDoc = await readOriginalDocument({
+    event: args.event,
+    config: args.config,
+    params: args.context.params
+  });
 
-  let original;
+  return { ...args, context: { ...args.context, originalDoc } };
+});
 
-  switch (config.type) {
-    case 'collection':
-      if (!id) throw new RimeError(RimeError.OPERATION_ERROR, 'missing id @getOriginalDocument');
+/**
+ * The document an update starts from, read as rime in the update's locale, from the row its
+ * `versionId` or `latest` selects.
+ *
+ * ```ts
+ * readOriginalDocument({ event, config, params: { id: 'p1', versionId: 'v2' } }); // p1, as v2 holds it
+ * ```
+ */
+export const readOriginalDocument = async (args: {
+  event: RequestEvent;
+  config: BuiltCollection | BuiltArea;
+  params: OperationContext['params'];
+}) => {
+  const { rime } = args.event.locals;
+  const { id, locale, versionId, latest } = args.params;
 
-      original = await rime
-        .collection(config.slug)
-        .system()
-        .findById({ locale, id, versionId, latest });
-      break;
-
-    case 'area':
-      original = await rime.area(config.slug).system().find({ locale, versionId, latest });
-      break;
+  if (args.config.type === 'area') {
+    return rime.area(args.config.slug).system().find({ locale, versionId, latest });
   }
 
-  return {
-    ...args,
-    context: {
-      ...args.context,
-      originalDoc: original
-    }
-  };
-});
+  if (!id) throw new RimeError(RimeError.OPERATION_ERROR, 'missing id @getOriginalDocument');
+  return rime.collection(args.config.slug).system().findById({ locale, id, versionId, latest });
+};

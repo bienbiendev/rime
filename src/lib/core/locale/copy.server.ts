@@ -13,8 +13,7 @@ import type { RequestEvent } from '@sveltejs/kit';
 type Row = { id?: string; versionId?: string; latest?: boolean };
 
 /**
- * Copies the other locales of one row onto another, as `duplicate` does for a copy and
- * `handleNewVersion` for a new version.
+ * Copies the other locales of one row onto another, as `duplicate` does for a copy.
  *
  * Each locale is read raw off the source — the locale's own rows, no fallback — so what a locale
  * never wrote stays unwritten on the target too, and falls back on read like anywhere else. Only

@@ -1,14 +1,9 @@
-import {
-  mediaFilePath,
-  type FilesConfig
-} from '#lib/core/prototype/collection/upload/disk/medias.server.js';
 import type { JsonFile } from '#lib/core/prototype/collection/upload/types.js';
 import { RimeError } from '#lib/core/errors/index.js';
 import { logger } from '#lib/core/logger.server.js';
 import { fileSizeToString } from '#lib/util/file.js';
-import { readFile, stat } from 'fs/promises';
-import path from 'path';
-import { getExtensionFromMimeType, getMimeTypeFromExtension, servedMimeType } from './mime.js';
+import { readFile } from 'fs/promises';
+import { getExtensionFromMimeType, getMimeTypeFromExtension } from './mime.js';
 
 /**
  * A file sent as JSON, as a `File` with its name, size and type. `base64` is a data URI; the
@@ -86,51 +81,5 @@ export async function filePathToBase64(filePath: string): Promise<string> {
   } catch (error: any) {
     logger.error('Error converting file path to base64:', error.message);
     throw error;
-  }
-}
-
-/**
- * A file of the uploads folder as a `File`, typed by its extension (`application/octet-stream`
- * for an unknown one). Read without blocking; throws `RimeError.UPLOAD` when the file cannot be
- * read.
- *
- * ```ts
- * const file = await filePathToFile('/path/to/image.jpg');
- * ```
- */
-async function filePathToFile(filePath: string): Promise<File> {
-  try {
-    const [fileStats, buffer] = await Promise.all([stat(filePath), readFile(filePath)]);
-    return new File([new Uint8Array(buffer)], path.basename(filePath), {
-      type: servedMimeType(path.extname(filePath).slice(1)),
-      lastModified: fileStats.mtimeMs
-    });
-  } catch (error: any) {
-    logger.error('Error creating File from path:', error.message);
-    throw new RimeError(RimeError.UPLOAD, `Failed to create File from path: ${error.message}`);
-  }
-}
-
-/**
- * The file a stored document of a collection already has, as a `File`.
- *
- * One call, so a caller never spells out the collection's folder, the one `disk/save.server.ts`
- * writes to.
- *
- * `undefined` when the document has no file, so a caller asking "does it have one?" and "give it
- * to me" makes one call, not two.
- */
-export async function fileForDocument(
-  config: FilesConfig,
-  doc: { filename?: unknown }
-): Promise<File | undefined> {
-  if (typeof doc.filename !== 'string' || !doc.filename) return undefined;
-
-  // A name that is not a file in the folder throws here, and is no file
-  try {
-    return await filePathToFile(mediaFilePath(config, doc.filename));
-  } catch (err) {
-    logger.error(`Failed to read the file of ${doc.filename}`, err);
-    return undefined;
   }
 }

@@ -5,9 +5,9 @@ import type { PrototypeSlug } from '#lib/core/prototype/types.js';
 import type { ConfigContext } from '#lib/core/rime.server.js';
 import { omit } from '#lib/util/object.js';
 import type { Dic } from '#lib/util/types.js';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, getTableColumns, inArray } from 'drizzle-orm';
 import { RimeError } from '../core/errors/index.js';
-import { baseTableName, tableName, type TableName } from './naming.server.js';
+import { baseTableName, childTableNames, tableName, type TableName } from './naming.server.js';
 import * as adapterUtil from './columns.server.js';
 import { buildWhereParam } from './where.server.js';
 
@@ -81,9 +81,9 @@ type Deps = {
 };
 
 /**
- * Writes the rows the caller's plan names, one path for every case. Whether there is a second row,
- * and whether it is already written, is settled before the call: `core/pipeline/run.server.ts`
- * builds the plan and `versionsWritePlan` refines it.
+ * Writes the rows the caller's plan names, one path for every case. Whether there is a second row
+ * is settled before the call: `core/pipeline/run.server.ts` builds the plan and
+ * `versionsWritePlan` refines it.
  *
  * The content row's *table* is still the adapter's to know: registration carries the versions table, and
  * where rows live is storage. Which row, and whether to touch it, is the caller's.
@@ -307,6 +307,83 @@ export const deletePrototype = async (
   if (!docs || !Array.isArray(docs) || !docs.length) throw new RimeError(RimeError.NOT_FOUND);
 
   return docs[0].id;
+};
+
+/**
+ * Copies one row of `slug`'s table with everything that hangs off it, each copy under a new id:
+ * the row and its locales rows, then each block and tree row with its locales rows, then its
+ * relation rows. `data` is written on the copied row, which is stamped as created now.
+ *
+ * ```ts
+ * copyPrototype(deps, { slug: '$pages__versions', id: 'v1', data: { status: 'draft' } });
+ * // { id: 'v2', rowIds: { b1: 'b7', r1: 'r4' } }: each row of v2 by the row of v1 it copies
+ * ```
+ */
+export const copyPrototype = async (
+  { db, tables }: Deps,
+  { slug, id, data = {} }: { slug: string; id: string; data?: Dic }
+): Promise<{ id: string; rowIds: Record<string, string> }> => {
+  const table = baseTableName(slug);
+  const [row] = await db.select().from(tables[table]).where(eq(tables[table].id, id));
+  if (!row) throw new RimeError(RimeError.NOT_FOUND, `no row ${id} to copy in ${slug}`);
+
+  const copyId = adapterUtil.generatePK();
+  const now = new Date();
+  await db.insert(tables[table]).values({
+    ...row,
+    ...adapterUtil.transformDataToSchema(data, getTableColumns(tables[table])),
+    id: copyId,
+    createdAt: now,
+    updatedAt: now
+  });
+  await copyOwnedRows({ db, tables }, tableName({ owner: table, branch: 'locales' }), {
+    [id]: copyId
+  });
+
+  const rowIds: Record<string, string> = {};
+  const children = [
+    ...childTableNames(table, 'blocks', tables),
+    ...childTableNames(table, 'tree', tables),
+    tableName({ owner: table, child: { kind: 'rels' } })
+  ];
+  for (const child of children) {
+    const copied = await copyOwnedRows({ db, tables }, child, { [id]: copyId });
+    await copyOwnedRows({ db, tables }, tableName({ owner: child, branch: 'locales' }), copied);
+    Object.assign(rowIds, copied);
+  }
+
+  return { id: copyId, rowIds };
+};
+
+/**
+ * Copies the rows of `table` owned by a key of `owners`, each under a new id and owned by that
+ * key's value. Answers the id of each copy by the id of its original. A table the schema does not
+ * have copies nothing.
+ */
+const copyOwnedRows = async (
+  { db, tables }: Deps,
+  table: TableName,
+  owners: Record<string, string>
+): Promise<Record<string, string>> => {
+  const copied: Record<string, string> = {};
+  if (!(table in tables) || !Object.keys(owners).length) return copied;
+
+  const rows: Dic[] = await db
+    .select()
+    .from(tables[table])
+    .where(inArray(tables[table].ownerId, Object.keys(owners)));
+
+  const copies = rows.map((row) => {
+    copied[row.id] = adapterUtil.generatePK();
+    return { ...row, id: copied[row.id], ownerId: owners[row.ownerId] };
+  });
+
+  // In batches: SQLite caps how many values one statement binds
+  for (let start = 0; start < copies.length; start += 100) {
+    await db.insert(tables[table]).values(copies.slice(start, start + 100));
+  }
+
+  return copied;
 };
 
 /**

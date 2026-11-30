@@ -64,16 +64,14 @@ describe('the write plan', () => {
     expect(plan.content).toEqual({ id: 'v1', data: { title: 'a' } });
   });
 
-  it('names no row when the version was already written by handleNewVersion', () => {
+  it('names the copy handleNewVersion made for a new version', () => {
     const plan = planFor(
       versioned,
       { title: 'a' },
       { versionOperation: VERSIONS_OPERATIONS.NEW_VERSION, contentOwnerId: 'v2' }
     );
 
-    // `contentOwnerId` is set — blocks and relations still hang off that row — and the plan still
-    // names no content row, because this write is not the one that made it.
-    expect(plan.content).toBeUndefined();
+    expect(plan.content).toEqual({ id: 'v2', data: { title: 'a' } });
   });
 
   it('splits on a create and names no row, because there is none yet', () => {

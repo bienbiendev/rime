@@ -6,9 +6,8 @@ import { buildConfigMap } from '../config-map/index.js';
  * The same map as `buildDataConfigMap`, over the document as it is now rather than as it is being
  * sent — on `context.originalConfigMap`.
  *
- * Read where a save compares with what is stored: `prepareDataForNewVersion` to carry forward a
- * field the caller did not send, `validateFields` to check the document the update leaves, and
- * `saveBlocks` and `saveTreeBlocks` for the rows a save replaces.
+ * Read where a save compares with what is stored: `validateFields` to check the document the
+ * update leaves, and `saveBlocks` and `saveTreeBlocks` for the rows a save replaces.
  */
 export const buildOriginalDocConfigMap = Hooks.beforeUpsert(
   async function buildOriginalDocConfigMap(args) {

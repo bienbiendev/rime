@@ -9,7 +9,12 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import { upsertLocalizedData } from './columns.server.js';
 import type { TableName } from './naming.server.js';
 import { createRepeatable, updateRepeatable } from './repeatable.server.js';
-import { insertPrototype, updatePrototype, updateWherePrototype } from './write.server.js';
+import {
+  copyPrototype,
+  insertPrototype,
+  updatePrototype,
+  updateWherePrototype
+} from './write.server.js';
 
 /*
  * A row's `id`, `ownerId` and `locale` say where it sits. The adapter sets them; a document's
@@ -314,5 +319,50 @@ describe('createRepeatable', () => {
     const [created] = await db.select().from(dividers);
     expect(created).toMatchObject({ ownerId: 'A', locale: 'en', type: 'divider' });
     expect(created.id).not.toBe('X');
+  });
+});
+
+describe('copyPrototype', () => {
+  test('copies the row, its locales, and its block rows with theirs, each under a new id', async () => {
+    await db.insert(pagesLocales).values({ ownerId: 'A', locale: 'fr', title: 'Bonjour' });
+    await db
+      .insert(paragraphs)
+      .values({ id: 'p1', ownerId: 'A', type: 'paragraph', path: 'body', position: 0 });
+    await db.insert(paragraphsLocales).values({ ownerId: 'p1', locale: 'fr', text: 'Salut' });
+    await db
+      .insert(dividers)
+      .values({ id: 'd1', ownerId: 'A', type: 'divider', path: 'body', position: 1 });
+
+    const copy = await copyPrototype(deps, { slug: 'pages', id: 'A', data: { slug: 'copy' } });
+
+    const [row] = await db.select().from(pages).where(eq(pages.id, copy.id));
+    expect(row).toMatchObject({ slug: 'copy' });
+    expect(await titles()).toEqual([
+      { ownerId: 'A', locale: 'fr', title: 'Bonjour' },
+      { ownerId: copy.id, locale: 'fr', title: 'Bonjour' }
+    ]);
+
+    expect(Object.keys(copy.rowIds).sort()).toEqual(['d1', 'p1']);
+    const blocks = await db.select().from(paragraphs).where(eq(paragraphs.ownerId, copy.id));
+    expect(blocks).toMatchObject([{ id: copy.rowIds.p1, path: 'body', position: 0 }]);
+    const texts = await db
+      .select()
+      .from(paragraphsLocales)
+      .where(eq(paragraphsLocales.ownerId, copy.rowIds.p1));
+    expect(texts).toMatchObject([{ locale: 'fr', text: 'Salut' }]);
+    const [divider] = await db.select().from(dividers).where(eq(dividers.ownerId, copy.id));
+    expect(divider.id).toBe(copy.rowIds.d1);
+  });
+
+  test('leaves the original as it was', async () => {
+    await db
+      .insert(paragraphs)
+      .values({ id: 'p1', ownerId: 'A', type: 'paragraph', path: 'body', position: 0 });
+
+    await copyPrototype(deps, { slug: 'pages', id: 'A' });
+
+    expect(await db.select().from(paragraphs).where(eq(paragraphs.ownerId, 'A'))).toMatchObject([
+      { id: 'p1' }
+    ]);
   });
 });

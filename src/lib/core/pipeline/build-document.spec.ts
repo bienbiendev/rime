@@ -5,7 +5,8 @@ import {
   text,
   tree
 } from '#lib/fields/index.js';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
+import { logger } from '../logger.server.js';
 import { buildDocument } from './build-document.server.js';
 import { populatedKey } from './populate-relations.server.js';
 
@@ -96,4 +97,14 @@ test('a block row and a tree item read with every field of their own, and no boo
 
   expect(doc.sections).toEqual([{ id: 'b0', type: 'hero', title: null, image: [] }]);
   expect(doc.menu).toEqual([{ id: 't0', label: 'Top', page: [], _children: [] }]);
+});
+
+test('two rows at one place: the last one placed shows, and a warning names both', async () => {
+  const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+  const doc = await build([block(0), { ...block(0), id: 'b0-again' }], []);
+
+  expect(doc.sections).toEqual([{ id: 'b0-again', type: 'card' }]);
+  expect(warn).toHaveBeenCalledOnce();
+  expect(warn).toHaveBeenCalledWith('pages: two rows at sections.0, b0-again placed over b0');
+  warn.mockRestore();
 });

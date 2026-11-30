@@ -35,14 +35,21 @@ export const buildDocument = async <T extends GenericDoc = GenericDoc>(
 
   const flatDoc: Dic = { ...rows.base };
 
-  for (const block of rows.blocks) {
-    flatDoc[`${block.path}.${block.position}`] = stripRowMeta(block, withRowMeta);
-  }
+  // Two rows at one place: the last one placed takes it, and the warning names both
+  const place = (row: Dic) => {
+    const key = `${row.path}.${row.position}`;
+    if (flatDoc[key]) {
+      logger.warn(`${config.slug}: two rows at ${key}, ${row.id} placed over ${flatDoc[key].id}`);
+    }
+    flatDoc[key] = stripRowMeta(row, withRowMeta);
+  };
+
+  for (const block of rows.blocks) place(block);
 
   for (const node of rows.tree) {
     // Every tree node gets `_children`, empty when it has none. This sets it on the incoming row.
     if (!node._children) node._children = [];
-    flatDoc[`${node.path}.${node.position}`] = stripRowMeta(node, withRowMeta);
+    place(node);
   }
 
   for (const relation of rows.relations) {
