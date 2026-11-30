@@ -1,5 +1,11 @@
 # rimecms
 
+## 1.5.4
+
+### Patch Changes
+
+- Fixed: the fields of a block or a tree item keep the gap under their label when one of them is a toggle or a checkbox with a hint.
+
 ## 1.5.3
 
 ### Patch Changes
