@@ -1,5 +1,13 @@
 # rimecms
 
+## 1.5.5
+
+### Patch Changes
+
+- [`525eac7`](https://github.com/bienbiendev/rime/commit/525eac79e71023b0e8404c16e6b68c16538d682d) - Fixed: a save that creates a new version stored each new block and tree item twice, and changed the version it was created from: that version lost the blocks the save left out, and took the edits of the ones it kept. A new version is now a copy of the version it starts from, saved like any other update, and a save that fails leaves no new version behind. A read now logs a warning when two blocks or tree items sit at the same position. To find them in a store written before this fix, group a block or tree table by `owner_id, path, locale, position` and keep the groups with more than one row.
+
+- [`525eac7`](https://github.com/bienbiendev/rime/commit/525eac79e71023b0e8404c16e6b68c16538d682d) - Changed: saving a new version runs the update hooks only, no longer the `beforeCreate` and `afterCreate` hooks of the collection, and a field's `$beforeSave` hooks run on the values the save sends, as on any update. The other locales of the new version are copied as stored, so a block the save keeps keeps its translations. An image size added to `upload.imageSizes` after a file was uploaded is no longer generated when a new version of its document is saved.
+
 ## 1.5.4
 
 ### Patch Changes
