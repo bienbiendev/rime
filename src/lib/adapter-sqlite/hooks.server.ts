@@ -2,7 +2,13 @@ import type { AdapterHooks } from '#lib/core/adapter.js';
 import { logger } from '#lib/core/logger.server.js';
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { DB_MOVE_SOURCE, DRIZZLE_CONFIG, HOOKS_MODULE, SQLITE_DIRECTORY } from './constant.js';
+import {
+  DB_MOVE_SOURCE,
+  DRIZZLE_CONFIG,
+  HOOKS_MODULE,
+  MODULE,
+  SQLITE_DIRECTORY
+} from './constant.js';
 import { drizzleConfigNamesSource } from './db-move.server.js';
 import { drizzleConfig, regenerateDrizzleConfig } from './drizzle-config.server.js';
 
@@ -48,7 +54,7 @@ export const hooks: AdapterHooks = {
     ensureDatabaseFolder(root);
     return {
       config: {
-        import: "import { adapterSqlite } from 'rimecms/adapter-sqlite';",
+        import: `import { adapterSqlite } from '${MODULE}';`,
         call: `adapterSqlite('${name}.sqlite'${bun ? ", { driver: 'bun' }" : ''})`
       },
       dependencies: [`drizzle-orm@${DRIZZLE}`, '@libsql/client'],

@@ -15,5 +15,12 @@ export const DRIZZLE_CONFIG = 'drizzle.config.ts';
 /** The folder `rime db:move` moves to `SQLITE_DIRECTORY`. */
 export const DB_MOVE_SOURCE = 'db';
 
+/**
+ * The package entry of the adapter, which the config `rime init` writes imports. Kept apart from
+ * any `from '...'` text: svelte-package rewrites the `rimecms` alias there, string literals
+ * included, so `from 'rimecms/adapter-sqlite'` would ship as `from './'`.
+ */
+export const MODULE = 'rimecms/adapter-sqlite';
+
 /** The package entry of the adapter's hooks, `AdapterHooks.module`. */
 export const HOOKS_MODULE = 'rimecms/adapter-sqlite/hooks';
