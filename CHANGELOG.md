@@ -1,5 +1,13 @@
 # rimecms
 
+## 1.6.1
+
+### Patch Changes
+
+- Changed: in dark mode the muted and subtle text and the borders are lighter, so they read as well as in light mode.
+
+- Fixed: in the grid of an upload collection, a folder that holds only folders shows the drop hint as a full-width strip under them, instead of a lone thumbnail-sized tile.
+
 ## 1.6.0
 
 ### Minor Changes
