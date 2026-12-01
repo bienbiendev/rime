@@ -7,14 +7,12 @@
   type Props = { form: DocumentFormContext; onRemove: () => void };
   const { form, onRemove }: Props = $props();
 
-  // svelte-ignore state_referenced_locally
-  const focus = getBlocksFocusContext(form)!;
-  const narrowed = $derived(focus.narrowed);
+  const focus = getBlocksFocusContext()!;
 </script>
 
 <!-- What the stage shows: the narrowed block alone, in its own list, or each list on stage. -->
-{#if narrowed}
-  <Renders {form} list={narrowed.list} only={narrowed.index} {onRemove} />
+{#if focus.narrowed}
+  <Renders {form} list={focus.narrowed.list} only={focus.narrowed.index} {onRemove} />
 {:else}
   {#each focus.stage as slot (slot.path)}
     <Renders {form} list={slot.path} {onRemove} />

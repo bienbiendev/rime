@@ -25,8 +25,7 @@
   };
   const { form, list, only, holder, class: className, onRemove }: Props = $props();
 
-  // svelte-ignore state_referenced_locally
-  const focus = getBlocksFocusContext(form)!;
+  const focus = getBlocksFocusContext()!;
   const nodes = $derived(
     only === undefined
       ? focus.nodesOf(list)

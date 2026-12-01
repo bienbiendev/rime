@@ -10,8 +10,7 @@
   type Props = { form: DocumentFormContext; list: string; depth: number; label?: string };
   const { form, list, depth, label }: Props = $props();
 
-  // svelte-ignore state_referenced_locally
-  const focus = getBlocksFocusContext(form)!;
+  const focus = getBlocksFocusContext()!;
   const nodes = $derived(focus.nodesOf(list, depth));
 
   /**
@@ -69,7 +68,7 @@
   use:sortableList
 >
   {#each nodes as node (node.key)}
-    <LayersRow {form} {node} {depth} />
+    <LayersRow {form} {node} />
   {/each}
 </ul>
 

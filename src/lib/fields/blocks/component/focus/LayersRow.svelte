@@ -10,11 +10,10 @@
   import LayersList from './LayersList.svelte';
   import type { FocusNode } from './tree.js';
 
-  type Props = { form: DocumentFormContext; node: FocusNode; depth: number };
-  const { form, node, depth }: Props = $props();
+  type Props = { form: DocumentFormContext; node: FocusNode };
+  const { form, node }: Props = $props();
 
-  // svelte-ignore state_referenced_locally
-  const focus = getBlocksFocusContext(form)!;
+  const focus = getBlocksFocusContext()!;
   const Icon = $derived(node.icon ?? ToyBrick);
   const folded = $derived(focus.isCollapsed(node));
 
@@ -34,7 +33,7 @@
   <div
     class="rz-layers__row"
     class:rz-layers__row--selected={focus.isSelected(node.path)}
-    style:--rz-layers-depth={depth}
+    style:--rz-layers-depth={node.depth}
     role="button"
     tabindex="0"
     onclick={(event) => focus.select(node.path, { extend: event.shiftKey })}
@@ -87,7 +86,7 @@
         <LayersList
           {form}
           list={slot.path}
-          depth={depth + 1}
+          depth={node.depth + 1}
           label={node.slots.length > 1 ? slot.label : undefined}
         />
       </div>

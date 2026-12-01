@@ -12,11 +12,14 @@ import { getContext, setContext } from 'svelte';
 import { SvelteSet } from 'svelte/reactivity';
 import {
   blockNode,
+  findHolder,
+  findNode,
   listSlot,
   type BlockNode,
   type FocusNode,
   type FocusSlot,
-  type Shows
+  type Shows,
+  type Source
 } from './tree.js';
 
 const KEY = 'rime.blocks-focus';
@@ -60,51 +63,40 @@ export function setBlocksFocusContext(form: DocumentFormContext) {
   /** A list the form shows is a slot: its condition holds, and the user may read it. */
   const shows: Shows = (field, fieldPath) => form.useField(fieldPath, field).visible;
 
+  /** The config, the document as it is now, and the fields the form shows: what the tree reads. */
+  const source = (): Source => ({ fields: form.config.fields, doc: form.values, shows });
+
   /** One list's blocks as nodes, each with the lists it holds. `depth` is the layers' indent. */
   function nodesOf(list: string, depth = 0): BlockNode[] {
     const builder = builderOf(list);
     return form.blocks
       .list(list)
-      .map((block, index) => blockNode({ list, index }, block, builder, shows, depth));
+      .map((block, index) => blockNode({ list, index, block, builder, shows, depth }));
   }
 
   /** `sections.1` -> the block there as a node; nothing for any other path. */
-  function nodeAt(target: string): FocusNode | null {
-    if (!endsOnIndex(target)) return null;
-    const at = parseBlockPath(target);
-    const builder = builderOf(at.list);
-    const block = form.blocks.list(at.list)[at.index];
-    return builder && block ? blockNode(at, block, builder, shows) : null;
-  }
+  const nodeAt = (target: string): FocusNode | null => findNode(source(), target);
+
+  /** The block that has `list` as a slot, or nothing: see `findHolder`. */
+  const holderOf = (list: string): FocusNode | null => findHolder(source(), list);
 
   /**
-   * The block that has `list` as a slot, or nothing: a list of the document, or one behind a
-   * group.
-   *
-   * ```ts
-   * holderOf('sections.1.items')      // the block at sections.1
-   * holderOf('sections.1.more.cards') // the same block: `more` is a tab
-   * holderOf('sections.1.extra.cards') // null: `extra` is a group
-   * ```
+   * A list the form shows, or one block of such a list: anything else in the address opens
+   * nothing. A list hidden by its condition, or that the user may not read, opens nothing either.
    */
-  function holderOf(list: string): FocusNode | null {
-    const parts = list.split('.');
-    // The last index on the way names the block the list sits in.
-    const last = parts.findLastIndex((part) => /^\d+$/.test(part));
-    if (last === -1) return null;
-    const node = nodeAt(parts.slice(0, last + 1).join('.'));
-    return node?.slots.some((slot) => slot.path === list) ? node : null;
+  function isTarget(target: string) {
+    const list = endsOnIndex(target) ? nodeAt(target)?.list : target;
+    if (!list) return false;
+    const builder = builderOf(list);
+    return !!builder && shows(builder, list);
   }
-
-  /** A blocks list, or one block of a list: anything else in the address opens nothing. */
-  const isTarget = (target: string) => !!builderOf(target) || !!nodeAt(target);
 
   const path = $derived.by(() => {
     const target = (page.state as PageState).blocksFocus ?? fromUrl;
     return target && isTarget(target) ? target : null;
   });
   /** Narrowed by the address, the block is selected and its fields show. */
-  const narrowedFromUrl = !!initial && !!nodeAt(initial);
+  const narrowedFromUrl = !!initial && isTarget(initial) && !!nodeAt(initial);
   let selection = $state<string[]>(narrowedFromUrl ? [initial] : []);
   /** The panel's tab: the tree of blocks, the selected block's fields, the types to add. */
   let tab = $state<SidebarTab>(narrowedFromUrl ? 'inspector' : 'layers');
@@ -213,7 +205,12 @@ export function setBlocksFocusContext(form: DocumentFormContext) {
 
   /**
    * The root node of the layers: the blocks field's label, or the block the open list hangs off,
-   * with the field's label after it when that block holds several lists.
+   * with the field's label after it unless the list is that block's one slot.
+   *
+   * ```
+   * plain.0.cells          Columns           its one slot
+   * plain.0.extra.labels   Shelf › Labels    in a group of the shelf, no slot
+   * ```
    */
   function rootLabel(): string {
     if (!path) return '';
@@ -223,8 +220,9 @@ export function setBlocksFocusContext(form: DocumentFormContext) {
     const crumbs = breadcrumb();
     const parent = crumbs.length > 1 ? crumbs[crumbs.length - 2] : undefined;
     if (!parent?.block) return fieldLabel;
-    const lists = nodeAt(parent.block)?.slots ?? [];
-    return lists.length > 1 ? `${parent.label} › ${fieldLabel}` : parent.label;
+    const slots = nodeAt(parent.block)?.slots ?? [];
+    const onlySlot = slots.length === 1 && slots[0].path === path;
+    return onlySlot ? parent.label : `${parent.label} › ${fieldLabel}`;
   }
 
   /**
@@ -446,8 +444,11 @@ export function setBlocksFocusContext(form: DocumentFormContext) {
   const isCollapsed = (node: FocusNode) => collapsed.has(node.key);
 
   const setCollapsed = (node: FocusNode, value: boolean) => {
-    if (value) collapsed.add(node.key);
-    else collapsed.delete(node.key);
+    if (value) {
+      collapsed.add(node.key);
+    } else {
+      collapsed.delete(node.key);
+    }
   };
 
   /** Folds every row that holds a list. */
@@ -547,10 +548,11 @@ export function setBlocksFocusContext(form: DocumentFormContext) {
 type BlocksFocus = ReturnType<typeof setBlocksFocusContext>;
 
 /**
- * The focus of `form`, or nothing for a form that made none: a nested create, the form of a
- * rich-text fields node.
+ * The focus on screen. Given a form, only that form's focus: nothing for a form that made none,
+ * a nested create or the form of a rich-text fields node. The field components pass their form;
+ * the overlay's own components, mounted under the focus that made them, pass none.
  */
-export const getBlocksFocusContext = (form: object) => {
+export const getBlocksFocusContext = (form?: DocumentFormContext) => {
   const focus = getContext<BlocksFocus | undefined>(KEY);
-  return focus?.form === form ? focus : undefined;
+  return !form || focus?.form === form ? focus : undefined;
 };

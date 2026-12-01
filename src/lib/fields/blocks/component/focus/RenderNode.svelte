@@ -16,8 +16,7 @@
   type Props = { form: DocumentFormContext; node: FocusNode; onRemove: () => void };
   const { form, node, onRemove }: Props = $props();
 
-  // svelte-ignore state_referenced_locally
-  const focus = getBlocksFocusContext(form)!;
+  const focus = getBlocksFocusContext()!;
   const locale = getLocaleContext();
   const config = $derived(node.config);
   const Render = $derived(config?.render);

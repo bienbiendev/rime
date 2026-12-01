@@ -933,6 +933,8 @@ test('"Open the editor" on a list in a group of a block opens that list alone', 
   await expect(items).toHaveCount(1);
   await expect(items).toHaveAttribute('data-type', 'note');
   await expect(rows(page)).toHaveCount(1);
+  // The root of the layers names the shelf and the list: the list is not the shelf's own slot.
+  await expect(page.locator('.rz-layers__root-title')).toHaveText('Shelf › Labels');
 
   // The way down names the shelf, then the list.
   const crumbs = page.locator('.rz-blocks-focus__crumbs');

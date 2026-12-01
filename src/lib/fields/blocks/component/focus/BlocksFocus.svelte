@@ -26,11 +26,11 @@
   import Inspector from './Inspector.svelte';
   import Stage from './Stage.svelte';
   import StageAdd from './StageAdd.svelte';
+  import { holdsBlocks } from './tree.js';
 
   const { form }: { form: DocumentFormContext } = $props();
 
-  // svelte-ignore state_referenced_locally
-  const focus = getBlocksFocusContext(form)!;
+  const focus = getBlocksFocusContext()!;
   const locale = getLocaleContext();
   /** The overlay starts where the navigation ends, folded or not. */
   const nav = getNavContext();
@@ -117,14 +117,17 @@
   /** A dialog is open: the arrow, copy and delete keys are its own then. */
   const dialogOpen = () => !!document.querySelector('[role="dialog"][data-state="open"]');
 
-  /** Removes the selection, after asking when one of the selected blocks holds blocks. */
+  /**
+   * Removes the selection, after asking when one of the selected blocks holds blocks, in any of
+   * its lists.
+   */
   function requestRemove() {
     if (!focus.selection.length || focus.locked) return;
-    const holdsBlocks = focus.selection.some(
-      (nodePath) =>
-        !!focus.nodeAt(nodePath)?.slots.some((slot) => form.blocks.list(slot.path).length > 0)
-    );
-    if (holdsBlocks) {
+    const holding = focus.selection.some((nodePath) => {
+      const node = focus.nodeAt(nodePath);
+      return !!node && holdsBlocks(node.fields, node.value);
+    });
+    if (holding) {
       confirmRemove = true;
     } else {
       focus.removeSelection();
@@ -431,7 +434,7 @@
         <Stage {form} onRemove={requestRemove} />
       {/key}
       {#if showAdd && homeList}
-        <StageAdd {form} list={homeList} />
+        <StageAdd list={homeList} />
       {/if}
     </section>
 

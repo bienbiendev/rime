@@ -7,16 +7,19 @@
   import Plus from '@lucide/svelte/icons/plus';
   import ToyBrick from '@lucide/svelte/icons/toy-brick';
   import { getBlocksFocusContext } from './focus.svelte.js';
+  import { withoutSlots } from './tree.js';
 
   type Props = { form: DocumentFormContext };
   const { form }: Props = $props();
 
-  // svelte-ignore state_referenced_locally
-  const focus = getBlocksFocusContext(form)!;
+  const focus = getBlocksFocusContext()!;
   const node = $derived(focus.currentNode);
 
-  /** The selected block's fields, but its lists of blocks: those are on the stage already. */
-  const fields = $derived(node ? node.fields.filter((field) => field.type !== 'blocks') : []);
+  /**
+   * The selected node's fields without the lists that are its slots, which the stage shows: at
+   * the top level and in its tabs. A list in a group stays in its group.
+   */
+  const fields = $derived(node ? withoutSlots(node.fields, node.slots) : []);
 
   const countOf = (list: string) => {
     const count = form.blocks.list(list).length;

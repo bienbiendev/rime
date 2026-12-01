@@ -8,11 +8,9 @@
 
   type Props = { form: DocumentFormContext };
   const { form }: Props = $props();
-  // svelte-ignore state_referenced_locally
-  const focus = getBlocksFocusContext(form)!;
+  const focus = getBlocksFocusContext()!;
   /** Folding means something once a block holds a list of its own. */
   const nested = $derived(focus.allNodes().some((node) => node.slots.length > 0));
-  const slots = $derived(focus.stage);
 </script>
 
 <div class="rz-layers">
@@ -40,12 +38,12 @@
       <span class="rz-layers__root-title">{focus.rootLabel()}</span>
     </button>
     <!-- The open list, or those the narrowed block holds, each under its name when several. -->
-    {#each slots as slot (slot.path)}
+    {#each focus.stage as slot (slot.path)}
       <LayersList
         {form}
         list={slot.path}
         depth={1}
-        label={slots.length > 1 ? slot.label : undefined}
+        label={focus.stage.length > 1 ? slot.label : undefined}
       />
     {/each}
   {/if}
