@@ -943,7 +943,7 @@ test('"Open the editor" on a list in a group of a block opens that list alone', 
 
 /**
  * The first-level lists of `pages`, in config order, each under its label on the document's
- * stage. The banner before them, a group, has no label.
+ * stage. The banner before them and the footer after them, groups, have no label.
  */
 const DOCUMENT_LISTS = ['Sections', 'Extras', 'Plain', 'Twins', 'Layout'];
 
@@ -972,8 +972,8 @@ test('"Open the editor" in the header opens the document: its lists under their 
   // The title is the root of the layers and the last crumb, with no count after it.
   await expect(page.locator('.rz-layers__root-title')).toHaveText('Focus mode');
   await expect(page.locator('.rz-layers__child-label')).toHaveText(DOCUMENT_LISTS);
-  // The banner's row, then the four of the sections.
-  await expect(rows(page)).toHaveCount(5);
+  // The banner's row, the four of the sections, then the footer's.
+  await expect(rows(page)).toHaveCount(6);
   const crumbs = focus.locator('.rz-focus__crumbs');
   await expect(crumbs.locator('.rz-focus__crumb--current')).toHaveText('Focus mode');
   await expect(crumbs.locator('button')).toHaveCount(0);
@@ -1118,7 +1118,7 @@ async function readBanner(page: Page, docId: string) {
 
 /** The banner on the stage: a node out of any list. */
 const bannerOnStage = (page: Page) =>
-  page.locator('.rz-focus__renders > .rz-renders__item[data-kind="group"]');
+  page.locator('.rz-focus__renders > .rz-renders__item[data-kind="group"][data-path="banner"]');
 
 /** The banner's card in the form. */
 const bannerCard = (page: Page) =>
@@ -1222,7 +1222,9 @@ test('The banner places its list, adds to it, keeps its other fields in the insp
   // outside the sortable lists, its tile under it.
   await expect(tiles).toHaveAttribute('data-list', 'banner.tiles');
   await expect(tileItems).toHaveCount(1);
-  const bannerRow = page.locator('.rz-layers__item[data-kind="group"] > .rz-layers__row');
+  const bannerRow = page.locator(
+    '.rz-layers__item[data-kind="group"][data-path="banner"] > .rz-layers__row'
+  );
   await expect(bannerRow).toContainText('Banner');
   await expect(bannerRow.locator('.rz-layers__grip')).toHaveCount(0);
   await expect(page.locator('.rz-layers__list > .rz-layers__item[data-kind="group"]')).toHaveCount(
@@ -1257,7 +1259,7 @@ test('The banner places its list, adds to it, keeps its other fields in the insp
   await expect(banner).toHaveCount(1);
   await expect(tileItems).toHaveCount(3);
 
-  // ⌘K offers it no block operation, only the folds, and goes to it.
+  // ⌘K offers it no block operation, only a paste into its tiles and the folds, and goes to it.
   await page.keyboard.press('Control+k');
   await expect(dialog(page)).toBeVisible();
   await expect(
@@ -1266,7 +1268,7 @@ test('The banner places its list, adds to it, keeps its other fields in the insp
         has: page.locator('.rz-command-group__heading', { hasText: /^Block$/ })
       })
       .locator('.rz-command-palette__label')
-  ).toHaveText(['Collapse all', 'Expand all']);
+  ).toHaveText(['Paste after', 'Collapse all', 'Expand all']);
   const goTo = dialog(page)
     .locator('.rz-command-group', {
       has: page.locator('.rz-command-group__heading', { hasText: 'Go to' })
@@ -1394,6 +1396,81 @@ test('A render on a group inside a block or a group is not used, and the console
     .poll(() => warnings.filter((text) => text === notUsed('banner.credit')))
     .toHaveLength(1);
   expect(warnings.filter((text) => text.includes('render() is not used'))).toHaveLength(2);
+});
+
+test('An address opens no list behind a group its condition hides', async ({ page, request }) => {
+  // A homepage hides the banner, and the tiles in it.
+  const response = await request.post(`${API_BASE_URL}/pages`, {
+    headers: await signInSuperAdmin(request),
+    data: { title: 'Home without banner', isHome: true }
+  });
+  expect(response.status()).toBe(200);
+  const docId = (await response.json()).doc.id as string;
+  await loginAs(page, ADMIN_EMAIL, PASSWORD);
+  await page.goto(`${panelUrl('pages', docId)}?focus=banner.tiles`);
+
+  await expect(page.locator('fieldset[data-path="sections"]')).toBeVisible();
+  await expect(page.locator('.rz-focus')).toHaveCount(0);
+  await expect(page).not.toHaveURL(/focus=/);
+});
+
+/** The footer on the stage: a group with a render and no list, last of the document's pieces. */
+const footerOnStage = (page: Page) =>
+  page.locator('.rz-focus__renders > .rz-renders__item[data-kind="group"][data-path="footer"]');
+
+test('The footer, a group with no list, adds to the first list of the stage', async ({
+  page,
+  request
+}) => {
+  const docId = await createPage(request);
+  await loginAs(page, ADMIN_EMAIL, PASSWORD);
+  await page.goto(`${panelUrl('pages', docId)}?focus=`);
+
+  const focus = page.locator('.rz-focus');
+  const panel = focus.locator('.rz-focus__panel');
+  const sections = focus.locator(
+    '.rz-focus__renders > .rz-renders[data-list="sections"] > .rz-renders__item'
+  );
+  await expect(sections).toHaveCount(3);
+
+  // Selected from its row, it offers the types of the sections in the Blocks tab.
+  await page.locator('.rz-layers__item[data-path="footer"] > .rz-layers__row').click();
+  await expect(footerOnStage(page)).toHaveAttribute('data-selected', '');
+  await panel.getByRole('tab', { name: 'Blocks' }).click();
+  await expect(panel.locator('.rz-palette__item')).toHaveCount(5);
+
+  // "/" picks among them, and the block goes last in the sections.
+  await page.keyboard.press('/');
+  await expect(dialog(page).locator('.rz-block-tile')).toHaveCount(5);
+  await dialog(page).locator('.rz-block-tile', { hasText: 'Paragraph' }).click();
+  await expect(sections).toHaveCount(4);
+  await expect(sections.last()).toHaveAttribute('data-selected', '');
+});
+
+test('A block with no list, narrowed: no Blocks tab, "/" adds nothing, the panel rests on Layers', async ({
+  page,
+  request
+}) => {
+  const docId = await createPlainPage(request);
+  await loginAs(page, ADMIN_EMAIL, PASSWORD);
+  await page.goto(`${panelUrl('pages', docId)}?focus=plain.0`);
+
+  // The note alone, selected, its fields in the panel; nothing to add to.
+  const focus = page.locator('.rz-focus');
+  const panel = focus.locator('.rz-focus__panel');
+  const tab = (name: string) => panel.getByRole('tab', { name });
+  await expect(focus.locator('.rz-focus__renders > .rz-renders > .rz-renders__item')).toHaveCount(
+    1
+  );
+  await expect(tab('Inspector')).toHaveAttribute('data-state', 'active');
+  await expect(tab('Blocks')).toHaveCount(0);
+
+  // Nothing selected: the panel turns to Layers, not to Blocks, and "/" opens no picker.
+  await page.keyboard.press('Escape');
+  await expect(tab('Layers')).toHaveAttribute('data-state', 'active');
+  await page.keyboard.press('/');
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(tab('Blocks')).toHaveCount(0);
 });
 
 test('The list in the document adds, duplicates, moves and deletes its blocks', async ({

@@ -19,6 +19,7 @@ import {
   findNode,
   groupNode,
   listSlot,
+  showsWay,
   slotsOf,
   unusedRenders,
   type BlockNode,
@@ -140,18 +141,18 @@ export function setFocusContext(form: DocumentFormContext) {
   const documentSlots = $derived(slotsOf(form.config.fields, '', shows));
 
   /**
-   * The document when it has a slot, a list the form shows, one block of such a list, or a group
-   * of the document's stage: anything else in the address opens nothing. A list or a group hidden
-   * by its condition, or that the user may not read, opens nothing either.
+   * The document when it has a slot, a list, one block of a list, or a group of the document's
+   * stage: anything else in the address opens nothing. Nor does a list or a group the form does
+   * not show, or one behind a field it does not show: a group hidden by its condition, or that the
+   * user may not read.
    */
   function isTarget(target: string) {
     if (target === '') return documentSlots.length > 0;
     const node = nodeAt(target);
-    if (node?.kind === 'group') return shows(node.builder, target);
+    if (node?.kind === 'group') return showsWay(source(), target);
     const list = endsOnIndex(target) ? node?.list : target;
-    if (!list) return false;
-    const builder = builderOf(list);
-    return !!builder && shows(builder, list);
+    if (!list || !builderOf(list)) return false;
+    return showsWay(source(), list);
   }
 
   const path = $derived.by(() => {
@@ -423,11 +424,12 @@ export function setFocusContext(form: DocumentFormContext) {
 
   /**
    * The list the next insert goes to: the selected block's, the first list of a selected group,
-   * else the home list, which is the first list of the narrowed node.
+   * else the home list, which is the first list of the narrowed node. A group that holds no list
+   * adds to the home list. On a stage with no list, nothing is selected that holds one: `null`.
    */
   function insertList(): string | null {
     const current = currentNode;
-    if (current?.kind === 'group') return current.slots[0]?.path ?? null;
+    if (current?.kind === 'group') return current.slots[0]?.path ?? homeList();
     return movableAt()?.list ?? homeList();
   }
 
@@ -467,12 +469,13 @@ export function setFocusContext(form: DocumentFormContext) {
 
   /**
    * Opens the picker of types to add, on `list` or where the next insert goes. A list that takes
-   * one type gets it at once.
+   * one type gets it at once; with no list to add to, nothing opens.
    */
   function pick(list?: string) {
     if (locked) return;
     pickList = list ?? null;
     const types = pickTypes();
+    if (!types.length) return;
     if (types.length === 1) {
       insertPicked(types[0].name);
     } else {
@@ -588,6 +591,13 @@ export function setFocusContext(form: DocumentFormContext) {
     },
     get locked() {
       return locked;
+    },
+    /**
+     * An insert has somewhere to go: the form is open to changes, and the stage has a list, or
+     * the selection holds one. The Blocks tab, "/" and the paste are offered then only.
+     */
+    get canAdd() {
+      return !locked && insertList() !== null;
     },
     get tab() {
       return tab;

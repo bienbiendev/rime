@@ -1,15 +1,23 @@
 import type { FieldBuilder, FormFieldBuilder } from '#lib/core/fields/builders/index.js';
+import { getFieldAtPath } from '#lib/core/fields/util.js';
 import { walkValues } from '#lib/core/fields/walk.js';
 import type { GenericBlock } from '#lib/core/prototype/types.js';
 import type { BlocksBuilder, BlocksFieldBlock } from '#lib/fields/blocks/index.js';
 import type { GroupFieldBuilder } from '#lib/fields/group/index.js';
 import { repeatableTitle } from '#lib/fields/repeatable.js';
 import type { TabsBuilder } from '#lib/fields/tabs/index.js';
-import { blockPath, blocksFieldAt, listAt, parseBlockPath } from '#lib/panel/context/blocks-ops.js';
+import {
+  blockPath,
+  blocksFieldAt,
+  listAt,
+  parseBlockPath,
+  withBlockTypes
+} from '#lib/panel/context/blocks-ops.js';
 import { getValueAtPath } from '#lib/util/object.js';
 import { capitalize } from '#lib/util/string.js';
 import type { Dic } from '#lib/util/types.js';
 import type { IconProps } from '@lucide/svelte';
+import GroupIcon from '@lucide/svelte/icons/group';
 import type { Component } from 'svelte';
 
 /**
@@ -202,7 +210,7 @@ export function blockNode({
 
 /**
  * A group with a render as a node, at the place `slot` gives it: its object in the document, `{}`
- * while there is none, and the lists it holds. `depth` is the layers' indent.
+ * while there is none, the lists it holds, and the group icon. `depth` is the layers' indent.
  *
  * ```ts
  * groupNode({ slot: heroSlot, doc, shows })
@@ -226,6 +234,7 @@ export function groupNode({
     path: slot.path,
     key: slot.path,
     title: slot.label,
+    icon: GroupIcon,
     value: getValueAtPath<Dic>(slot.path, doc) ?? {},
     fields,
     slots: listsOf(fields, slot.path, shows),
@@ -277,17 +286,39 @@ export function findHolder(source: Source, list: string): FocusNode | null {
   return null;
 }
 
-/** The answers of `withoutSlots`, by the fields array asked about. */
-const withoutLists = new WeakMap<FieldBuilder[], FieldBuilder[]>();
+/**
+ * Whether the form shows every field on the way to `path`, the one at its end included: each
+ * group and blocks field it goes through. A tab, a block and a tree item are no field of their
+ * own, and ask nothing.
+ *
+ * ```ts
+ * // on a homepage, whose condition hides the banner
+ * showsWay(source, 'banner.tiles')       // false: the banner is hidden
+ * showsWay(source, 'plain.0.more.cards') // asks `plain`, then `cards` in the tab `more`
+ * ```
+ */
+export function showsWay({ fields, doc, shows }: Source, path: string): boolean {
+  const parts = path.split('.');
+  const typed = withBlockTypes(path, doc, fields).split('.');
+  for (let end = 1; end <= parts.length; end++) {
+    const field = getFieldAtPath(typed.slice(0, end).join('.'), fields);
+    if (field && !shows(field, parts.slice(0, end).join('.'))) return false;
+  }
+  return true;
+}
+
+/** The answers of `withoutLists`, by the fields array asked about. */
+const listless = new WeakMap<FieldBuilder[], FieldBuilder[]>();
 
 /** `[a, b]` and `[a, b]`: the same items in the same order. */
 const sameItems = <T>(a: readonly T[], b: readonly T[]) =>
   a.length === b.length && a.every((item, index) => item === b[index]);
 
 /**
- * A holder's fields without its blocks lists, at the top level and in its tabs: what the
- * inspector draws, the lists being on the stage, or hidden and drawn nowhere. A tab left with no
- * field goes, and a tabs left with no tab. A list in a group stays in its group.
+ * A holder's fields without any of its blocks lists, at the top level and in its tabs: what the
+ * inspector draws. Every list goes, a slot on the stage or a list hidden by its condition, which
+ * is drawn nowhere. A tab left with no field goes, and a tabs left with no tab. A list in a group
+ * stays in its group.
  *
  * It reads the config only, and the config does not change: a tabs that loses a field is drawn
  * from a copy, one that loses none is itself, and the same `fields` get the same answer, so a
@@ -299,18 +330,18 @@ const sameItems = <T>(a: readonly T[], b: readonly T[]) =>
  * //   tabs(tab('more').fields(blocks('cards', […]))),
  * //   group('extra').fields(blocks('labels', […]))
  * // )
- * withoutSlots(shelf.fields) // [ text('title'), group('extra'), …the hidden type, path, position ]
+ * withoutLists(shelf.fields) // [ text('title'), group('extra'), …the hidden type, path, position ]
  * ```
  */
-export function withoutSlots(fields: FieldBuilder[]): FieldBuilder[] {
-  const known = withoutLists.get(fields);
+export function withoutLists(fields: FieldBuilder[]): FieldBuilder[] {
+  const known = listless.get(fields);
   if (known) return known;
   const kept = fields.flatMap((field): FieldBuilder[] => {
     if (isBlocks(field)) return [];
     if (!isTabs(field)) return [field];
     const tabs = field.get.tabs
       .map((tab) => {
-        const tabFields = withoutSlots(tab.get.fields);
+        const tabFields = withoutLists(tab.get.fields);
         return tabFields === tab.get.fields ? tab : tab.clone().fields(...tabFields);
       })
       .filter((tab) => tab.get.fields.length > 0);
@@ -321,7 +352,7 @@ export function withoutSlots(fields: FieldBuilder[]): FieldBuilder[] {
     return [copy];
   });
   const answer = sameItems(kept, fields) ? fields : kept;
-  withoutLists.set(fields, answer);
+  listless.set(fields, answer);
   return answer;
 }
 

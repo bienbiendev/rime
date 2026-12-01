@@ -25,6 +25,7 @@ import {
 import { access } from '#lib/core/auth/access.js';
 import { Collection } from '$rime/config';
 import Banner from './renders/Banner.svelte';
+import Footer from './renders/Footer.svelte';
 import Gallery from './renders/Gallery.svelte';
 import Grid from './renders/Grid.svelte';
 import Image from './renders/Image.svelte';
@@ -107,6 +108,10 @@ const groupBanner = group('banner')
   )
   .render(Banner)
   .condition((_, siblings) => siblings.isHome !== true);
+
+// A group in the document with a render and no list, last on the stage: selected, what is added
+// goes to the first list of the stage; opened from its card, the stage scrolls down to it.
+const groupFooter = group('footer').fields(text('note')).render(Footer);
 
 export const Pages = Collection.create('pages', {
   // Pages hang under one another: the list's tree view and the parent field.
@@ -216,6 +221,7 @@ export const Pages = Collection.create('pages', {
     blocks('plain', [blockNote, blockColumns, blockQuote, blockShelf]),
     blocks('twins', [blockHeroA, blockHeroB]),
     blocks('layout', [blockCallToAction]),
+    groupFooter,
 
     // Titled by their label; one without a label reads `Links 1.2`.
     tree('links')

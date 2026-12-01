@@ -1,9 +1,11 @@
 import { block, blocks, text, tree } from '#lib/fields/index.js';
 import { describe, expect, it } from 'vitest';
 import {
+  blocksFieldAt,
   duplicateBlock,
   fromClipboard,
   insertBlock,
+  listAt,
   mergeTypedSince,
   moveBlock,
   parseBlockPath,
@@ -26,11 +28,9 @@ type Block = {
 
 // The fields of `doc()`, and a tree whose rows hold a field named `type`
 const paragraph = block('paragraph').fields(text('text'));
-const fields = [
-  text('title'),
-  blocks('sections', [paragraph, block('grid').fields(blocks('items', [paragraph]))]),
-  tree('links').fields(text('type'), text('label'))
-];
+const items = blocks('items', [paragraph]);
+const sections = blocks('sections', [paragraph, block('grid').fields(items)]);
+const fields = [text('title'), sections, tree('links').fields(text('type'), text('label'))];
 
 const doc = (): { title: string; sections: Block[] } => ({
   title: 'Page',
@@ -79,6 +79,37 @@ describe('paths', () => {
   it('leaves a tree row its bare index, even when it holds a field named type', () => {
     const page = { links: [{ id: 'l1', type: 'external', label: 'Home', _children: [] }] };
     expect(withBlockTypes('links.0.label', page, fields)).toBe('links.0.label');
+  });
+});
+
+describe('blocksFieldAt', () => {
+  it('is the blocks field a list path names, read through the block types of the document', () => {
+    expect(blocksFieldAt('sections', doc(), fields)).toBe(sections);
+    expect(blocksFieldAt('sections.1.items', doc(), fields)).toBe(items);
+  });
+
+  it('is nothing for a field that is no list, a block, or a block of a type without the list', () => {
+    expect(blocksFieldAt('title', doc(), fields)).toBeUndefined();
+    expect(blocksFieldAt('sections.1', doc(), fields)).toBeUndefined();
+    expect(blocksFieldAt('sections.0.items', doc(), fields)).toBeUndefined();
+  });
+
+  it('is nothing for an index the document does not have', () => {
+    expect(blocksFieldAt('sections.7.items', doc(), fields)).toBeUndefined();
+  });
+});
+
+describe('listAt', () => {
+  it('is the blocks of the list, as the document holds them', () => {
+    const page = doc();
+
+    expect(listAt(page, 'sections')).toBe(page.sections);
+    expect(listAt(page, 'sections.1.items').map((block) => block.id)).toEqual(['i1']);
+  });
+
+  it('is `[]` for a list the document does not hold', () => {
+    expect(listAt(doc(), 'sections.0.items')).toEqual([]);
+    expect(listAt({}, 'sections')).toEqual([]);
   });
 });
 

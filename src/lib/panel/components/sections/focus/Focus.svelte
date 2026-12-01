@@ -35,8 +35,9 @@
   const nav = getNavContext();
 
   /**
-   * The list on screen: the open one, or the one the narrowed block sits in. The document's stage
-   * and a narrowed group have none.
+   * The list on screen: the open one, or the one the narrowed block sits in. On the document's
+   * stage it is `''`, on a narrowed group the group's path: neither names a list, and `builder`
+   * is then undefined.
    */
   const stageList = $derived(
     focus.narrowed?.kind === 'block' ? focus.narrowed.list : (focus.path ?? '')
@@ -61,9 +62,6 @@
     count === 1 ? t__('fields.blocks_count', '1') : t__('fields.blocks_count|m|p', String(count))
   );
 
-  /** Where a block goes with nothing selected: the open list, else the first list on stage. */
-  const homeList = $derived(focus.homeList());
-
   let confirmRemove = $state(false);
 
   /**
@@ -80,14 +78,14 @@
     return parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
   }
 
-  // The selection changed. With nothing selected, an Inspector tab turns to Add, or to Layers in a
-  // locked form or on a stage that holds no list; a pick from the Layers tab closes the sheet, so
-  // the block shows.
+  // The selection changed. With nothing selected, an Inspector tab turns to Add, or to Layers when
+  // nothing can be added: a locked form, or a stage that holds no list. A pick from the Layers tab
+  // closes the sheet, so the block shows.
   $effect(() => {
     const picked = !focus.rootSelected;
     untrack(() => {
       if (focus.tab === 'inspector' && !picked) {
-        focus.tab = focus.locked || !homeList ? 'layers' : 'add';
+        focus.tab = focus.canAdd ? 'add' : 'layers';
       }
       if (focus.tab === 'layers') panelOpen = false;
     });
@@ -99,8 +97,13 @@
     const opened = focus.path;
     untrack(() => {
       const picked = !focus.rootSelected && !focus.narrowed;
-      if (opened !== null && !focus.locked && homeList && !count && !picked) focus.tab = 'add';
+      if (opened !== null && focus.canAdd && !count && !picked) focus.tab = 'add';
     });
+  });
+
+  // Nothing to add, the Blocks tab is gone: the panel rests on Layers.
+  $effect(() => {
+    if (focus.tab === 'add' && !focus.canAdd) focus.tab = 'layers';
   });
 
   // Asked to show a block's fields: the sheet opens on them.
@@ -165,7 +168,8 @@
 
   /**
    * What focus mode offers: the types of the list the next insert goes to, what a selected block
-   * can do, every row to go to, and the keys that move around. A dialog open keeps the keys.
+   * can do, the paste wherever an insert can go, every row to go to, and the keys that move
+   * around. A dialog open keeps the keys.
    */
   useCommands(() => {
     if (focus.path === null) return [];
@@ -223,7 +227,13 @@
               keys: 'mod+c',
               when: free,
               run: focus.copySelection
-            },
+            }
+          ]
+        : []),
+      // Wherever an insert can go: after a selected block, or in the list a group or the stage
+      // adds to.
+      ...(focus.canAdd
+        ? [
             {
               id: 'blocks.paste',
               label: t__('fields.paste_after'),
@@ -231,7 +241,11 @@
               keys: 'mod+v',
               when: free,
               run: paste
-            },
+            }
+          ]
+        : []),
+      ...(editing && focus.movable
+        ? [
             {
               id: 'blocks.remove',
               label: t__('common.delete'),
@@ -323,7 +337,7 @@
         label: '',
         keys: '/',
         hidden: true,
-        when: () => free() && editing,
+        when: () => free() && focus.canAdd,
         run: () => focus.pick()
       },
       {
@@ -427,7 +441,7 @@
         <Tabs.Trigger value="inspector" data-label={t__('fields.inspector')}>
           {t__('fields.inspector')}
         </Tabs.Trigger>
-        {#if !focus.locked}
+        {#if focus.canAdd}
           <Tabs.Trigger value="add" data-label={t__('fields.blocks')}>
             {t__('fields.blocks')}
           </Tabs.Trigger>
@@ -445,7 +459,7 @@
           <p class="rz-focus__panel-hint">{t__('fields.pick_a_block')}</p>
         {/if}
       </Tabs.Content>
-      {#if !focus.locked}
+      {#if focus.canAdd}
         <Tabs.Content value="add" class="rz-focus__panel-content">
           <div class="rz-focus__panel-pad"><Palette {form} /></div>
         </Tabs.Content>

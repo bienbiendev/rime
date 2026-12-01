@@ -2,6 +2,7 @@ import type { GenericBlock } from '#lib/core/prototype/types.js';
 import { block, blocks, group, tab, tabs, text, tree } from '#lib/fields/index.js';
 import type { TabsBuilder } from '#lib/fields/tabs/index.js';
 import type { GroupRenderProps } from '#lib/fields/types.js';
+import GroupIcon from '@lucide/svelte/icons/group';
 import type { Component } from 'svelte';
 import { describe, expect, it } from 'vitest';
 import {
@@ -12,9 +13,10 @@ import {
   holdsBlocks,
   listSlot,
   listsOf,
+  showsWay,
   slotsOf,
   unusedRenders,
-  withoutSlots,
+  withoutLists,
   type NodeSlot,
   type Shows,
   type Source
@@ -268,9 +270,9 @@ describe('findHolder', () => {
   });
 });
 
-describe('withoutSlots', () => {
+describe('withoutLists', () => {
   /** Each field by name, a tabs by its tabs and their fields: `{ more: ['caption'] }`. */
-  const shape = (fields: ReturnType<typeof withoutSlots>): unknown[] =>
+  const shape = (fields: ReturnType<typeof withoutLists>): unknown[] =>
     fields.map((field) =>
       field.type === 'tabs'
         ? Object.fromEntries(
@@ -282,7 +284,7 @@ describe('withoutSlots', () => {
   const own = ['type', 'path', 'position'];
 
   it('leaves out the lists at the top level and in the tabs, a group and a tree kept whole', () => {
-    expect(shape(withoutSlots(grid.get.fields))).toEqual([
+    expect(shape(withoutLists(grid.get.fields))).toEqual([
       'title',
       { more: ['caption'], seo: ['description'] },
       'extra',
@@ -298,7 +300,7 @@ describe('withoutSlots', () => {
       tabs(tab('one').fields(items), tab('two').fields(text('caption')))
     );
 
-    expect(shape(withoutSlots(shelf.get.fields))).toEqual(['title', { two: ['caption'] }, ...own]);
+    expect(shape(withoutLists(shelf.get.fields))).toEqual(['title', { two: ['caption'] }, ...own]);
   });
 
   it('leaves out a list its condition hides: it is drawn nowhere', () => {
@@ -307,27 +309,27 @@ describe('withoutSlots', () => {
       blocks('hidden', [note]).condition(() => false)
     );
 
-    expect(shape(withoutSlots(later.get.fields))).toEqual(['title', ...own]);
+    expect(shape(withoutLists(later.get.fields))).toEqual(['title', ...own]);
   });
 
   it('answers the same fields for the same fields', () => {
-    expect(withoutSlots(grid.get.fields)).toBe(withoutSlots(grid.get.fields));
-    const tabsOf = (fields: ReturnType<typeof withoutSlots>) =>
+    expect(withoutLists(grid.get.fields)).toBe(withoutLists(grid.get.fields));
+    const tabsOf = (fields: ReturnType<typeof withoutLists>) =>
       fields.find((field) => field.type === 'tabs');
-    expect(tabsOf(withoutSlots(grid.get.fields))).toBe(tabsOf(withoutSlots(grid.get.fields)));
+    expect(tabsOf(withoutLists(grid.get.fields))).toBe(tabsOf(withoutLists(grid.get.fields)));
   });
 
   it('answers the fields themselves, and a tabs itself, when no list is left out', () => {
     const seo = tabs(tab('seo').fields(text('description')));
     const plain = block('plain').fields(text('title'), seo);
 
-    expect(withoutSlots(plain.get.fields)).toBe(plain.get.fields);
+    expect(withoutLists(plain.get.fields)).toBe(plain.get.fields);
     const card = block('card').fields(items, seo);
-    expect(withoutSlots(card.get.fields)[0]).toBe(seo);
+    expect(withoutLists(card.get.fields)[0]).toBe(seo);
   });
 
   it('leaves the config as it is', () => {
-    withoutSlots(grid.get.fields);
+    withoutLists(grid.get.fields);
 
     expect(shape(grid.get.fields)).toEqual([
       'title',
@@ -468,7 +470,7 @@ describe('listsOf', () => {
 describe('groupNode', () => {
   const heroSlot = slotsOf(pageFields, '', showsAll)[0] as NodeSlot;
 
-  it('is the group where the slot puts it, its object, its fields and its lists', () => {
+  it('is the group where the slot puts it, its object, its fields, its lists and its icon', () => {
     const node = groupNode({ slot: heroSlot, doc: pageDoc, shows: showsAll, depth: 1 });
 
     expect(node).toMatchObject({
@@ -476,6 +478,7 @@ describe('groupNode', () => {
       path: 'layout.hero',
       key: 'layout.hero',
       title: 'Hero',
+      icon: GroupIcon,
       depth: 1,
       builder: hero
     });
@@ -546,6 +549,59 @@ describe('blockNode, holding a group with a render', () => {
 
     expect(node.slots).toEqual([]);
     expect(findHolder(page, 'layout.sections.0.source')).toBeNull();
+  });
+});
+
+describe('showsWay', () => {
+  /** `source` with a `shows` that records what it is asked, and refuses `hidden`. */
+  const asking = (base: Source, hidden: string[] = []) => {
+    const asked: [string, string][] = [];
+    const shows: Shows = (field, path) => {
+      asked.push([field.name, path]);
+      return !hidden.includes(path);
+    };
+    return { source: { ...base, shows }, asked };
+  };
+
+  it('asks each field on the way, the one at the end included; a block and a tab ask nothing', () => {
+    const { source: shown, asked } = asking(source);
+
+    expect(showsWay(shown, 'sections.1.more.cards')).toBe(true);
+    expect(asked).toEqual([
+      ['sections', 'sections'],
+      ['cards', 'sections.1.more.cards']
+    ]);
+  });
+
+  it('asks a group on the way to a list, and a tree, whose item asks nothing', () => {
+    const groupWay = asking(source);
+    expect(showsWay(groupWay.source, 'sections.1.extra.notes')).toBe(true);
+    expect(groupWay.asked.map(([, path]) => path)).toEqual([
+      'sections',
+      'sections.1.extra',
+      'sections.1.extra.notes'
+    ]);
+
+    const treeWay = asking(source);
+    expect(showsWay(treeWay.source, 'links.0.badges')).toBe(true);
+    expect(treeWay.asked.map(([, path]) => path)).toEqual(['links', 'links.0.badges']);
+  });
+
+  it('is false when a field on the way is hidden: the group, the blocks field, or the list', () => {
+    expect(showsWay(asking(source, ['sections.1.extra']).source, 'sections.1.extra.notes')).toBe(
+      false
+    );
+    expect(showsWay(asking(source, ['sections']).source, 'sections.1.items')).toBe(false);
+    expect(showsWay(asking(source, ['sections.1.items']).source, 'sections.1.items')).toBe(false);
+  });
+
+  it('asks a group without a render on the way to its list, and a group node itself', () => {
+    expect(showsWay(asking(page, ['meta']).source, 'meta.gallery')).toBe(false);
+    expect(showsWay(page, 'later')).toBe(false);
+
+    const hero = asking(page);
+    expect(showsWay(hero.source, 'layout.hero.tiles')).toBe(true);
+    expect(hero.asked.map(([, path]) => path)).toEqual(['layout.hero', 'layout.hero.tiles']);
   });
 });
 

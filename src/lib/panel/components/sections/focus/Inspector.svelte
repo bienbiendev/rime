@@ -7,7 +7,7 @@
   import Plus from '@lucide/svelte/icons/plus';
   import ToyBrick from '@lucide/svelte/icons/toy-brick';
   import { getFocusContext } from './focus.svelte.js';
-  import { withoutSlots } from './tree.js';
+  import { withoutLists } from './tree.js';
 
   type Props = { form: DocumentFormContext };
   const { form }: Props = $props();
@@ -16,10 +16,11 @@
   const node = $derived(focus.currentNode);
 
   /**
-   * The selected node's fields without its lists, which the stage shows: at the top level and in
-   * its tabs. A list in a group stays in its group. The same node gets the same fields back.
+   * The selected node's fields without its lists, at the top level and in its tabs: the stage
+   * shows them, or none when hidden. A list in a group stays in its group. The same node gets the
+   * same fields back.
    */
-  const fields = $derived(node ? withoutSlots(node.fields) : []);
+  const fields = $derived(node ? withoutLists(node.fields) : []);
 
   /** "Focus on this block", or "Focus on this group". */
   const focusLabel = $derived(
@@ -37,10 +38,10 @@
 {#if node}
   {@const Icon = node.icon ?? ToyBrick}
   <!--
-    The selected block: its head, its fields, then how many blocks each of its lists holds, and a
-    button that adds one.
+    The selected node, a block or a group: its head, its fields, then how many blocks each of its
+    lists holds, and a button that adds one.
   -->
-  <article class="rz-inspector" data-block-path={node.path}>
+  <article class="rz-inspector" data-path={node.path}>
     <header class="rz-inspector__header">
       <span class="rz-inspector__icon"><Icon size={14} /></span>
       <h3>{node.title}</h3>
