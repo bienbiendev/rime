@@ -1,5 +1,11 @@
 # rimecms
 
+## 1.6.2
+
+### Patch Changes
+
+- [`3ce8fa6`](https://github.com/bienbiendev/rime/commit/3ce8fa6a09faacb0b5cbd7125921369e4f284c0a) - Changed: a document keeps one bar in the panel and in the editor: a view switch (Document, Editor, Live edit), the locale, the status, a link to the page, the "⋯" menu and Save. The editor can now publish, switch the locale and reach the document's actions.
+
 ## 1.6.1
 
 ### Patch Changes
