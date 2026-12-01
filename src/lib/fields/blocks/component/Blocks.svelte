@@ -23,15 +23,10 @@
   const focus = getBlocksFocusContext(form);
   const list = $derived(normalizeFieldPath(path));
   /**
-   * Where focus opens: a list inside a block on that block, `sections.1.items` on `sections.1`;
-   * any other on itself.
+   * Where focus opens: a list a block shows on the stage on that block, `sections.1.items` on
+   * `sections.1`; any other on itself.
    */
-  const focusTarget = $derived.by(() => {
-    const parts = list.split('.');
-    const last = parts.findLastIndex((part) => /^\d+$/.test(part));
-    if (last === -1 || !form.blocks.builder(parts.slice(0, last).join('.'))) return list;
-    return parts.slice(0, last + 1).join('.');
-  });
+  const focusTarget = $derived(focus?.holderOf(list)?.path ?? list);
   /** The summary layout asks for focus mode: a nested form, which has none, keeps the list. */
   const summary = $derived(config.get.layout === 'summary' && !!focus);
 

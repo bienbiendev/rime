@@ -858,6 +858,88 @@ test('A nested block opened in the editor shows the whole way down', async ({ pa
   await expect(page.locator('.rz-layers__root-title')).toHaveText('Columns');
 });
 
+/** A page whose `plain` list holds a shelf: a note in its `more` tab, a note in its `extra` group. */
+async function createShelfPage(request: APIRequestContext) {
+  const response = await request.post(`${API_BASE_URL}/pages`, {
+    headers: await signInSuperAdmin(request),
+    data: {
+      title: 'Lists in a block',
+      plain: [
+        {
+          type: 'shelf',
+          title: 'Top',
+          more: { cards: [{ type: 'note', text: 'In the tab' }] },
+          extra: { labels: [{ type: 'note', text: 'In the group' }] }
+        }
+      ]
+    }
+  });
+  expect(response.status()).toBe(200);
+  return (await response.json()).doc.id as string;
+}
+
+test('A list in a tab of a block is on the stage and in the layers, and takes a new block', async ({
+  page,
+  request
+}) => {
+  const docId = await createShelfPage(request);
+  await loginAs(page, ADMIN_EMAIL, PASSWORD);
+  await page.goto(`${panelUrl('pages', docId)}?focus=plain`);
+
+  const focus = page.locator('.rz-blocks-focus');
+  const shelf = focus.locator('.rz-blocks-focus__renders > .rz-renders > [data-type="shelf"]');
+  const cards = shelf.locator('.rz-renders[data-list="plain.0.more.cards"]');
+  const cardItems = cards.locator(':scope > .rz-renders__item');
+
+  // The tab's list is under its shelf, with its note. The group's list is not on the stage.
+  await expect(cardItems).toHaveCount(1);
+  await expect(shelf.locator('.rz-renders')).toHaveCount(1);
+  // Rows: the shelf, then the note of its tab.
+  await expect(rows(page)).toHaveCount(2);
+  await expect(
+    page.locator('.rz-layers__list[data-list="plain.0.more.cards"] > .rz-layers__item')
+  ).toHaveCount(1);
+
+  // The shelf selected, its list has a +. The list takes notes only: one is added at once.
+  await shelf.locator(':scope > .rz-default-render > .rz-default-render__row').click();
+  await cards.locator(':scope > .rz-renders__add').click();
+  await expect(cardItems).toHaveCount(2);
+  await expect(cardItems.nth(1)).toHaveAttribute('data-selected', '');
+  await expect(rows(page)).toHaveCount(3);
+
+  await save(page);
+  await expect.poll(async () => (await readPlain(page, docId))[0].more.cards.length).toBe(2);
+});
+
+test('"Open the editor" on a list in a group of a block opens that list alone', async ({
+  page,
+  request
+}) => {
+  const docId = await createShelfPage(request);
+  await loginAs(page, ADMIN_EMAIL, PASSWORD);
+  await page.goto(panelUrl('pages', docId));
+
+  // The shelf opens in the document, then its group, whose list opens the editor.
+  const plain = page.locator('fieldset[data-path="plain"]');
+  await plain.locator('.rz-block__title-button', { hasText: 'Shelf' }).click();
+  await plain.locator('.rz-group-field__trigger', { hasText: 'Extra' }).click();
+  await page.locator('[data-focus-open="plain.0.extra.labels"]').click();
+
+  // The list is the stage: its note alone, not the shelf it sits in.
+  const list = page.locator('.rz-blocks-focus__renders > .rz-renders');
+  const items = list.locator(':scope > .rz-renders__item');
+  await expect(page).toHaveURL(/[?&]focus=plain\.0\.extra\.labels(&|$)/);
+  await expect(list).toHaveAttribute('data-list', 'plain.0.extra.labels');
+  await expect(items).toHaveCount(1);
+  await expect(items).toHaveAttribute('data-type', 'note');
+  await expect(rows(page)).toHaveCount(1);
+
+  // The way down names the shelf, then the list.
+  const crumbs = page.locator('.rz-blocks-focus__crumbs');
+  await expect(crumbs.locator('.rz-blocks-focus__crumb--current')).toHaveText(/Labels/);
+  await expect(crumbs.getByRole('button', { name: 'Shelf', exact: true })).toBeVisible();
+});
+
 test('The list in the document adds, duplicates, moves and deletes its blocks', async ({
   page,
   request

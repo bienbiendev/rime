@@ -69,6 +69,13 @@ const blockNote = block('note').fields(text('text'));
 const blockColumns = block('columns').fields(text('title'), blocks('cells', [blockNote]));
 // A group inside a block: the inspector draws it folded, its preview reading `source.author`
 const blockQuote = block('quote').fields(text('text'), group('source').fields(text('author')));
+// A list in a tab of a block is on the focus stage with its block, `more.cards`; a list in a group
+// of a block is not, and opens alone, `extra.labels`.
+const blockShelf = block('shelf').fields(
+  text('title'),
+  tabs(tab('more').fields(blocks('cards', [blockNote]))),
+  group('extra').fields(blocks('labels', [blockNote]))
+);
 
 // Two types with one label: the picker tells them apart by name.
 const blockHeroA = block('heroA').label('Hero').fields(text('title'));
@@ -184,7 +191,7 @@ export const Pages = Collection.create('pages', {
     blocks('sections', [blockParagraph, blockImage, blockKeyFacts, blockGrid, blockGallery]),
     // One row in the form, edited in focus mode.
     blocks('extras', [blockParagraph, blockImage]).layout('summary'),
-    blocks('plain', [blockNote, blockColumns, blockQuote]),
+    blocks('plain', [blockNote, blockColumns, blockQuote, blockShelf]),
     blocks('twins', [blockHeroA, blockHeroB]),
     blocks('layout', [blockCallToAction]),
 

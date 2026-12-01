@@ -313,7 +313,8 @@ export type BlockRenderProps = {
   /**
    * The block's nested lists. Each list is a `.rz-renders`, each block in it a selectable
    * `.rz-renders__item`, and a `+` follows them, `.rz-renders__add`. `children('items')` draws one
-   * list; `class` names its `.rz-renders`, for the render to lay it out.
+   * list; `class` names its `.rz-renders`, for the render to lay it out. A list in a tab of the
+   * block is named with the tab, `children('more.items')`; one in a group is not drawn.
    * @example
    * {@render children?.('items', { class: 'cards' })}
    *
