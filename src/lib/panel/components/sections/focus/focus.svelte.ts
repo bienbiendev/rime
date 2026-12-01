@@ -187,6 +187,8 @@ export function setFocusContext(form: DocumentFormContext) {
   let inspected = $state(0);
   /** The picker of types to add is open. */
   let picking = $state(false);
+  /** The slot in the focus header where the document's bar shows while focus is open. */
+  let bar = $state<HTMLElement | null>(null);
   /** The list a `+` opened the picker on. Without one, the picker adds where the next insert goes. */
   let pickList = $state<string | null>(null);
   /** The folded rows, by block id: a fold stays on its block when the block moves. */
@@ -637,6 +639,12 @@ export function setFocusContext(form: DocumentFormContext) {
     },
     set picking(value: boolean) {
       picking = value;
+    },
+    get bar() {
+      return bar;
+    },
+    set bar(value: HTMLElement | null) {
+      bar = value;
     },
     pick,
     pickTypes,

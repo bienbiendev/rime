@@ -2,26 +2,18 @@
   import type { BuiltArea, BuiltCollection } from '#lib/core/config/types.js';
   import { getFieldAtPath } from '#lib/core/fields/util.js';
   import { t__ } from '#lib/core/i18n/index.js';
-  import { VERSIONS_STATUS } from '#lib/core/prototype/shared/versions/constant.js';
   import { getFocusContext } from '#lib/panel/components/sections/focus/focus.svelte.js';
   import { titleOrUntitled } from '#lib/panel/util/title.js';
   import { getConfigContext } from '#lib/panel/context/config.svelte.js';
   import type { DocumentFormContext } from '#lib/panel/context/documentForm.svelte.js';
-  import { getLocaleContext } from '#lib/panel/context/locale.svelte.js';
   import { errorText } from '#lib/panel/util/error-text.js';
   import { formatWhen, isRelative } from '#lib/panel/util/time.js';
   import { capitalize } from '#lib/util/string.js';
-  import Maximize2 from '@lucide/svelte/icons/maximize-2';
   import X from '@lucide/svelte/icons/x';
   import { Button } from '../../ui/button';
-  import LanguageSwitcher from '../../ui/language-switcher/LanguageSwitcher.svelte';
   import PageHeader from '../../ui/page-header/PageHeader.svelte';
-  import SpinLoader from '../../ui/spin-loader/SpinLoader.svelte';
-  import ButtonPublish from './ButtonPublish.svelte';
-  import ButtonSave from './ButtonSave.svelte';
+  import DocumentBar from './DocumentBar.svelte';
   import DocumentUrl from './DocumentUrl.svelte';
-  import Settings from './Settings.svelte';
-  import VersionMenu from './VersionMenu.svelte';
 
   // Props
   type Props = {
@@ -34,22 +26,23 @@
   const { form, onClose, config, onLocaleSwitch }: Props = $props();
 
   const onCloseIsDefined = $derived(!!onClose);
-  const locale = getLocaleContext();
   const { raw } = getConfigContext();
   /** This document's focus mode: none in a nested create. */
   // svelte-ignore state_referenced_locally
   const focus = getFocusContext(form);
 
   /**
-   * A word on the auto-save, beside the buttons: a spinner while one is on its way, the reason
-   * when one failed, else when the row on screen was auto-saved — this session's last one, or the
-   * row's own time when it was resumed.
+   * While focus is open, the document's bar moves into the focus header, and back when it closes.
+   * One bar, never mounted twice: its menus, its dialogs and its ⌘K lines stay as they are.
    */
-  const showAutoSave = $derived(
-    form.isAutoSave &&
-      (form.autoSaveState === 'saving' || form.autoSaveState === 'paused' || form.values.isAutoSave)
-  );
-  const autoSavedAt = $derived(form.lastAutoSavedAt ?? form.values.updatedAt);
+  function showInFocus(node: HTMLElement) {
+    const target = focus?.bar;
+    if (!target) return;
+    const home = new Comment();
+    node.before(home);
+    target.append(node);
+    return () => home.replaceWith(node);
+  }
 
   /** The heading: the document's title, "Untitled" until it has one. */
   const untitled = $derived(!form.title);
@@ -86,11 +79,6 @@
     }
     return capitalize(parts.join(' · '));
   });
-
-  /** A saved draft gets Publish, the primary button, and Save steps back beside it. */
-  const canPublish = $derived(
-    !!config.versions?.draft && !!form.values.id && form.values.status !== VERSIONS_STATUS.PUBLISHED
-  );
 </script>
 
 {#snippet topLeft()}
@@ -118,11 +106,6 @@
   {/if}
 {/snippet}
 
-{#snippet titleEnd()}
-  {/* @ts-ignore form doc is GenericDoc as form.values.id is defined */ null}
-  <Settings {form} />
-{/snippet}
-
 {#snippet metaLine()}
   {#if titleField?.error}
     <span id="rz-document-title-error" class="rz-document-title-error">
@@ -138,124 +121,25 @@
 {/snippet}
 
 <!--
-  The bar: the breadcrumb, then the language, the version menu and the save buttons. Under it, the
-  heading with the document's menu, the meta line and the url.
+  The bar: the breadcrumb, then the document's bar. Under it, the heading, the meta line and the
+  url. While focus is open, the document's bar shows in the focus header.
 -->
 <PageHeader
   topLeft={onCloseIsDefined ? topLeft : undefined}
   {title}
-  titleEnd={form.values.id ? titleEnd : undefined}
   meta={meta || titleField?.error ? metaLine : undefined}
   aside={form.values.url ? urlLine : undefined}
 >
   {#snippet topRight()}
-    <div class="rz-document-actions">
-      {#if focus?.isTarget('')}
-        <!-- The document's lists, in focus mode. -->
-        <Button
-          variant="ghost"
-          size="sm"
-          icon={Maximize2}
-          onclick={() => focus.open('')}
-          data-focus-open=""
-        >
-          {t__('fields.open_editor')}
-        </Button>
-      {/if}
-
-      {#if showAutoSave}
-        <span class="rz-auto-save-state" data-auto-save-state={form.autoSaveState}>
-          {#if form.autoSaveState === 'saving'}
-            <SpinLoader />
-          {:else if form.autoSaveState === 'paused'}
-            {t__('common.auto_save_paused', form.autoSaveReason ?? '')}
-          {:else if autoSavedAt}
-            {t__(
-              'common.auto_saved_at',
-              locale.dateFormat(autoSavedAt, { short: true, withTime: true })
-            )}
-          {/if}
-        </span>
-      {/if}
-
-      {#if form.nestedLevel === 0}
-        <LanguageSwitcher onLocalClick={onLocaleSwitch} />
-      {/if}
-
-      {#if config.versions && form.values.id}
-        {/* @ts-ignore form doc is GenericDoc as form.values.id is defined */ null}
-        <VersionMenu {form} />
-      {/if}
-
-      <ButtonSave {form} size="sm" variant={canPublish ? 'secondary' : 'default'} />
-
-      {#if canPublish}
-        <ButtonPublish {form} />
-      {/if}
+    <div class="rz-document-bar" {@attach showInFocus}>
+      <DocumentBar {form} {config} {onLocaleSwitch} />
     </div>
   {/snippet}
 </PageHeader>
 
 <style lang="postcss">
-  /*
-   * The bar's buttons, 28px high: ghost ones in the muted ink, their icons subtler, both
-   * darkening on hover or while their menu is open; the save buttons last, a little apart.
-   */
-  .rz-document-actions {
-    --rz-button-ghost-fg: var(--rz-fg-muted);
-    display: flex;
-    align-items: center;
-    gap: var(--rz-size-0-5);
-
-    :global(.rz-button) {
-      height: var(--rz-size-7);
-      gap: var(--rz-size-1-5);
-      padding-inline: var(--rz-size-2-5);
-    }
-
-    :global(.rz-button--ghost svg) {
-      color: var(--rz-fg-subtle);
-      transition: color 0.15s;
-    }
-
-    :global(
-      .rz-button--ghost:is(:hover, [aria-expanded='true'], [data-state='open']):not(:disabled)
-    ) {
-      color: var(--rz-fg);
-    }
-
-    :global(
-      .rz-button--ghost:is(:hover, [aria-expanded='true'], [data-state='open']):not(:disabled) svg
-    ) {
-      color: var(--rz-fg);
-    }
-
-    :global(:is(.rz-button--default, .rz-button--secondary)) {
-      padding-inline: var(--rz-size-3);
-    }
-
-    :global([data-submit]) {
-      margin-left: var(--rz-size-1-5);
-    }
-  }
-
-  .rz-auto-save-state {
-    display: inline-flex;
-    align-items: center;
-    margin-right: var(--rz-size-2);
-    font-size: var(--rz-text-xs);
-    color: var(--rz-fg-subtle);
-    white-space: nowrap;
-  }
-  .rz-auto-save-state[data-auto-save-state='paused'] {
-    color: var(--rz-warn);
-  }
-
-  /* On a narrow page the auto-save note goes. */
-  @container main (max-width: 30rem) {
-    .rz-auto-save-state {
-      display: none;
-    }
+  .rz-document-bar {
+    display: contents;
   }
 
   .rz-document-title[data-empty] {

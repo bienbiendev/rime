@@ -99,6 +99,8 @@ export default {
   sign_out: 'Sign out',
   go_to: 'Go to',
   document: 'Document',
+  editor: 'Editor',
+  open_page: 'Open the page',
   areas: 'Areas',
   text: 'Text',
   select_all: 'Select all',

@@ -1,7 +1,5 @@
 <script lang="ts">
   import { t__ } from '#lib/core/i18n/index.js';
-  import CommandButton from '#lib/panel/components/sections/commands/CommandButton.svelte';
-  import ButtonSave from '#lib/panel/components/sections/document/ButtonSave.svelte';
   import { Button } from '#lib/panel/components/ui/button/index.js';
   import * as Dialog from '#lib/panel/components/ui/dialog/index.js';
   import * as Sheet from '#lib/panel/components/ui/sheet/index.js';
@@ -16,7 +14,6 @@
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import PanelRight from '@lucide/svelte/icons/panel-right';
   import ToyBrick from '@lucide/svelte/icons/toy-brick';
-  import X from '@lucide/svelte/icons/x';
   import { tick, untrack } from 'svelte';
   import { toast } from 'svelte-sonner';
   import BlockPicker from '#lib/fields/blocks/component/picker/BlockPicker.svelte';
@@ -446,16 +443,8 @@
           onclick={() => (panelOpen = true)}
         />
       {/if}
-      <CommandButton />
-      <ButtonSave {form} size="sm" />
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        icon={X}
-        title={t__('common.close')}
-        aria-label={t__('common.close')}
-        onclick={() => focus.close()}
-      />
+      <!-- The document's bar, the one of its header, shown here. -->
+      <div class="rz-focus__bar" bind:this={focus.bar}></div>
     </div>
   </header>
 
@@ -576,8 +565,9 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--rz-size-4);
-    height: var(--rz-size-12);
-    padding-inline: var(--rz-size-5) var(--rz-size-2-5);
+    /* The document header's bar: same height, same padding, so the buttons stay in place. */
+    height: var(--rz-size-11);
+    padding-inline: var(--rz-size-5) var(--rz-size-3);
     border-bottom: 1px solid var(--rz-border);
   }
 
@@ -623,7 +613,7 @@
     white-space: nowrap;
   }
 
-  /* The ghost icon buttons, the panel's and the close one, are quiet until hovered. */
+  /* The panel's button, quiet until hovered, then the document's bar. */
   .rz-focus__header-actions {
     --rz-button-ghost-fg: var(--rz-fg-muted);
     display: flex;
@@ -633,6 +623,10 @@
     :global(.rz-button--ghost:hover) {
       color: var(--rz-fg);
     }
+  }
+
+  .rz-focus__bar {
+    display: contents;
   }
 
   /*

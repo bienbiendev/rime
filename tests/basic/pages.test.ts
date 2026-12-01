@@ -493,15 +493,15 @@ test.describe('Change url', () => {
     await dialog.getByRole('button', { name: 'Change url' }).click();
     await expect(page.getByText('Url changed')).toBeVisible();
 
-    // The url line and the live-edit link, in the document's menu, read the new address
+    // The url line and the live-edit link, in the view switch, read the new address
     const host = BASE_URL.replace(/^https?:\/\//, '');
     await expect(page.locator('.rz-document-url__text')).toHaveText(`${host}/${next}`);
     await expect(page.locator('.rz-document-url__link')).toHaveAttribute(
       'href',
       new RegExp(`/${next}$`)
     );
-    await page.getByRole('button', { name: 'Document actions' }).click();
-    await expect(page.locator('.rz-document-menu__live')).toHaveAttribute(
+    await page.locator('.rz-view-switch__trigger').click();
+    await expect(page.locator('.rz-view-switch__live')).toHaveAttribute(
       'href',
       new RegExp(encodeURIComponent(`/${next}`))
     );
@@ -542,8 +542,8 @@ test.describe('Live Edit', () => {
     await saveButton.click();
     await page.waitForURL(panelUrlRe('pages'));
 
-    // Live edit opens from the document's menu
-    await page.getByRole('button', { name: 'Document actions' }).click();
+    // Live edit opens from the view switch
+    await page.locator('.rz-view-switch__trigger').click();
     await page.getByRole('menuitem', { name: 'Live edit' }).click();
     await page.waitForURL((url) => url.pathname === panelPath('live-edit'));
 

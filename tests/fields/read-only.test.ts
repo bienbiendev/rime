@@ -81,16 +81,16 @@ test('Should not open the live editor from a read-only document', async ({ page 
   await loginAs(page, EDITOR_EMAIL, PASSWORD);
   await page.goto(documentUrl);
 
-  // The live editor sits in the document's menu
-  const live = page.locator('.rz-document-menu__live');
-  await page.getByRole('button', { name: 'Document actions' }).click();
+  // The live editor sits in the view switch
+  const live = page.locator('.rz-view-switch__live');
+  await page.locator('.rz-view-switch__trigger').click();
   await expect(live).toHaveAttribute('aria-disabled', 'true');
   await expect(live).not.toHaveAttribute('href');
 
   // An admin, who may update it, gets the link
   await loginAs(page, ADMIN_EMAIL, PASSWORD);
   await page.goto(documentUrl);
-  await page.getByRole('button', { name: 'Document actions' }).click();
+  await page.locator('.rz-view-switch__trigger').click();
   await expect(live).toHaveAttribute('href', /.+/);
 });
 

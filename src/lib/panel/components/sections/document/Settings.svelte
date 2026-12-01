@@ -16,7 +16,6 @@
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
   import Hash from '@lucide/svelte/icons/hash';
   import Import from '@lucide/svelte/icons/import';
-  import PencilRuler from '@lucide/svelte/icons/pencil-ruler';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import { toast } from 'svelte-sonner';
   import { t__ } from '../../../../core/i18n/index.js';
@@ -32,9 +31,6 @@
   const allowDuplicate = $derived(canDuplicate(form.config));
   const locale = getLocaleContext();
   const APIProxy = getAPIProxyContext();
-
-  /** The live editor, opened on the page at its url; a read-only form shows it greyed. */
-  const live = $derived(form.config.live && form.values._live ? form.values._live : null);
 
   async function handleDuplicate() {
     if (Object.keys(form.changes).length) {
@@ -152,8 +148,7 @@
 </script>
 
 <!--
-  A ghost "⋯" after the document's title: the live editor first, then the document's actions,
-  the deletion last and in red.
+  A ghost "⋯" in the document's bar: the document's actions, the deletion last and in red.
 -->
 <DropdownMenu.Root>
   <DropdownMenu.Trigger>
@@ -164,28 +159,12 @@
         variant="ghost"
         aria-label={t__('common.document_actions')}
         {...props}
-        class="{props.class} rz-document-menu__trigger"
       />
     {/snippet}
   </DropdownMenu.Trigger>
 
   <DropdownMenu.Portal>
-    <DropdownMenu.Content align="start" sideOffset={6} class="rz-document-menu">
-      {#if live}
-        <DropdownMenu.Item disabled={form.readOnly}>
-          {#snippet child({ props })}
-            <a
-              {...props}
-              class="{props.class} rz-document-menu__live"
-              href={form.readOnly ? undefined : live}
-            >
-              <PencilRuler size="14" />
-              {t__('common.live_edit')}
-            </a>
-          {/snippet}
-        </DropdownMenu.Item>
-        <DropdownMenu.Separator />
-      {/if}
+    <DropdownMenu.Content align="end" sideOffset={6} class="rz-document-menu">
       {#each actions as action, index (action.id)}
         {@const Icon = action.icon}
         {#if action.danger && !actions[index - 1]?.danger}
@@ -234,15 +213,6 @@
 </Dialog.Root>
 
 <style lang="postcss">
-  /* The "⋯" in the heading's ink, quieter until hovered or open. */
-  :global(.rz-document-menu__trigger) {
-    color: var(--rz-fg-subtle);
-  }
-
-  :global(.rz-document-menu__trigger:is(:hover, [data-state='open'])) {
-    color: var(--rz-fg);
-  }
-
   /* A floating card of 28px rows, each with a subtle icon; a deletion in red. */
   :global(.rz-document-menu.rz-dropdown-content) {
     min-width: var(--rz-size-52);

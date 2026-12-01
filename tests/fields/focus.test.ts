@@ -58,11 +58,17 @@ async function readExtras(page: Page, docId: string) {
 const labelOf = (block: any): string =>
   block.type === 'paragraph' ? (block.text?.content?.[0]?.content?.[0]?.text ?? '') : block.type;
 
-/** The focus overlay covers the document header, so its own save button is the one to click. */
+/** While focus is open, the document's bar, its Save included, shows in the focus header. */
 async function save(page: Page) {
   const focus = page.locator('.rz-focus');
   const scope = (await focus.count()) ? focus : page;
   await scope.locator('button[type="submit"]').first().click();
+}
+
+/** Picks a view in the document's bar: `Document` closes focus, `Editor` opens it. */
+async function showView(page: Page, view: 'Document' | 'Editor') {
+  await page.locator('.rz-view-switch__trigger').click();
+  await page.getByRole('menuitem', { name: view, exact: true }).click();
 }
 
 /** Adds a type through ⌘K. */
@@ -407,7 +413,7 @@ test('A summary field is one row that opens focus', async ({ page, request }) =>
   await expect(page).toHaveURL(/[?&]focus=extras/);
   await addViaCommand(page, /^Paragraph$/);
   await expect(rows(page)).toHaveCount(1);
-  await page.locator('.rz-focus__header-actions').getByRole('button', { name: 'Close' }).click();
+  await showView(page, 'Document');
   await expect(page.locator('.rz-focus')).toHaveCount(0);
   await expect(extras.locator('.rz-blocks__count')).toHaveText(/1 block/);
 
@@ -947,7 +953,7 @@ test('"Open the editor" on a list in a group of a block opens that list alone', 
  */
 const DOCUMENT_LISTS = ['Sections', 'Extras', 'Plain', 'Twins', 'Layout'];
 
-test('"Open the editor" in the header opens the document: its lists under their labels, a block drags from one to another', async ({
+test('The view switch opens the editor on the document: its lists under their labels, a block drags from one to another', async ({
   page,
   request
 }) => {
@@ -955,7 +961,7 @@ test('"Open the editor" in the header opens the document: its lists under their 
   await loginAs(page, ADMIN_EMAIL, PASSWORD);
   await page.goto(panelUrl('pages', docId));
 
-  await page.locator('.rz-document-actions [data-focus-open=""]').click();
+  await showView(page, 'Editor');
   const focus = page.locator('.rz-focus');
   await expect(focus).toBeVisible();
   await expect(page).toHaveURL(/[?&]focus=(&|$)/);
@@ -1161,7 +1167,7 @@ test('A group with a render is a card of its values that opens the document, the
   await expect(panel.locator('input[name="banner.heading"]')).toHaveValue('Hi');
 
   // Closed, the card is the same: its preview, no field. A click on the preview opens it too.
-  await focus.locator('.rz-focus__header-actions').getByRole('button', { name: 'Close' }).click();
+  await showView(page, 'Document');
   await expect(focus).toHaveCount(0);
   await expect(card.locator('input[name="banner.heading"]')).toHaveCount(0);
   await card.locator('.rz-group-field__preview').click();
@@ -1343,7 +1349,7 @@ test('A required field of the banner left empty marks its card invalid', async (
 
   // The save is held; in the form, the card carries the mark its fields would.
   await expect(focus.locator('button[type="submit"]').first()).toBeDisabled();
-  await focus.locator('.rz-focus__header-actions').getByRole('button', { name: 'Close' }).click();
+  await showView(page, 'Document');
   await expect(focus).toHaveCount(0);
   await expect(bannerCard(page)).toHaveClass(/rz-group-field__wrapper--invalid/);
 });

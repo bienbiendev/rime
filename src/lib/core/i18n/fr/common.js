@@ -101,6 +101,8 @@ export default {
   sign_out: 'Se déconnecter',
   go_to: 'Aller à',
   document: 'Document',
+  editor: 'Éditeur',
+  open_page: 'Ouvrir la page',
   areas: 'Zones',
   text: 'Texte',
   select_all: 'Tout sélectionner',
