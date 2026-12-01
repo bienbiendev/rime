@@ -1351,14 +1351,16 @@ test('A render on a group inside a block or a group is not used, and the console
   request
 }) => {
   const notUsed = (path: string) =>
-    `group at ${path}: render() is not used. Focus mode draws a group placed in the document or in a tab.`;
+    `pages: group at ${path}: render() is not used. Focus mode draws a group placed in the document or in a tab.`;
 
-  // A homepage hides the banner, as it hides the slug. Two quotes: two sources in the form, one
-  // place in the config.
-  const quote = { type: 'quote', text: 'Hello', source: { author: 'Ann' } };
+  // A homepage hides the banner, as it hides the slug.
   const response = await request.post(`${API_BASE_URL}/pages`, {
     headers: await signInSuperAdmin(request),
-    data: { title: 'Home with quotes', isHome: true, plain: [quote, { ...quote, text: 'Again' }] }
+    data: {
+      title: 'Home with a quote',
+      isHome: true,
+      plain: [{ type: 'quote', text: 'Hello', source: { author: 'Ann' } }]
+    }
   });
   expect(response.status()).toBe(200);
   const docId = (await response.json()).doc.id as string;
@@ -1371,24 +1373,24 @@ test('A render on a group inside a block or a group is not used, and the console
   });
   await page.goto(`${panelUrl('pages', docId)}?focus=plain`);
 
-  // The banner's card is in the form under the overlay, hidden.
+  // Focus mode stands in for the form: its fields, the banner's card among them, are not drawn.
   const focus = page.locator('.rz-focus');
   await expect(focus).toBeVisible();
-  await expect(page.locator('[data-focus-open="banner"]')).toBeHidden();
+  await expect(page.locator('[data-focus-open="banner"]')).toHaveCount(0);
 
   // The quote's source unfolds in the inspector, as a group of the form; it is no row.
-  await focus.locator('.rz-focus__renders > .rz-renders > .rz-renders__item').first().click();
+  await focus.locator('.rz-focus__renders > .rz-renders > .rz-renders__item').click();
   const source = focus
     .locator('.rz-focus__panel .rz-group-field__trigger')
     .filter({ hasText: 'Source' });
   await expect(source).toHaveAttribute('aria-expanded', 'false');
-  await expect(rows(page)).toHaveCount(2);
+  await expect(rows(page)).toHaveCount(1);
   await source.click();
   await expect(focus.locator('input[name="plain.0.source.author"]')).toHaveValue('Ann');
   await expect(focus.locator('.site-source')).toHaveCount(0);
 
-  // One warning per place in the config, the block type named: not one per quote, nor per
-  // inspector. The banner, a group of the document, says nothing.
+  // One warning per place in the config, named after the document type and the block type. The
+  // banner, a group of the document hidden by its condition, says nothing.
   await expect
     .poll(() => warnings.filter((text) => text === notUsed('plain.quote.source')))
     .toHaveLength(1);

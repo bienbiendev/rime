@@ -61,19 +61,19 @@ type Crumb = { label: string; target: string; selected?: string; node?: string }
 const warned = new WeakSet<FieldBuilder[]>();
 
 /**
- * Says in the console which group renders the config places too deep to be used, once per config:
- * the same document type opened twice says it once.
+ * Says in the console which group renders the config of the document type `slug` places too deep
+ * to be used, once per config: the same document type opened twice says it once.
  *
  * ```
- * group at plain.quote.source: render() is not used. Focus mode draws a group placed in …
+ * pages: group at plain.quote.source: render() is not used. Focus mode draws a group placed in …
  * ```
  */
-function warnUnusedRenders(fields: FieldBuilder[]) {
+function warnUnusedRenders(slug: string, fields: FieldBuilder[]) {
   if (warned.has(fields)) return;
   warned.add(fields);
   for (const path of unusedRenders(fields)) {
     console.warn(
-      `group at ${path}: render() is not used. Focus mode draws a group placed in the document or in a tab.`
+      `${slug}: group at ${path}: render() is not used. Focus mode draws a group placed in the document or in a tab.`
     );
   }
 }
@@ -111,7 +111,7 @@ export function setFocusContext(form: DocumentFormContext) {
   const source = (): Source => ({ fields: form.config.fields, doc: form.values, shows });
 
   // In the browser, once the document mounts: the renders its config places too deep.
-  $effect(() => warnUnusedRenders(form.config.fields));
+  $effect(() => warnUnusedRenders(form.config.slug, form.config.fields));
 
   /** One list's blocks as nodes, each with the lists it holds. `depth` is the layers' indent. */
   function nodesOf(list: string, depth = 0): BlockNode[] {

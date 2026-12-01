@@ -61,6 +61,11 @@
   const countLabel = $derived(
     count === 1 ? t__('fields.blocks_count', '1') : t__('fields.blocks_count|m|p', String(count))
   );
+  /**
+   * The header counts the blocks of a stage that holds a list: not the document's, nor a narrowed
+   * block or group that holds none.
+   */
+  const counted = $derived(!onDocument && focus.stage.some((slot) => slot.kind === 'list'));
 
   let confirmRemove = $state(false);
 
@@ -119,16 +124,25 @@
   /** The path of the first selected node: the one the stage keeps in view. */
   const firstSelected = $derived(focus.selection[0]);
 
-  // The first selected node comes into view once the DOM draws it, the stage scrolling the least
-  // it can: one opened from its card, picked in the layers, reached with ⌘K or the arrows, added
-  // or moved. A node already in view stays where it is. A new stage, narrowed to the same node,
-  // brings it into view again.
+  // The first selected node comes into view once the DOM draws it, when no part of it is in the
+  // stage's box: the stage scrolls the least it can. One opened from its card, picked in the
+  // layers, reached with ⌘K or the arrows, added or moved. A node a click selects is in view, at
+  // least in part: the stage stays still under the pointer. A new stage, narrowed to the same
+  // node, asks again.
   $effect(() => {
     const target = firstSelected;
     if (focus.path === null || !target) return;
     tick().then(() => {
       const node = stageBox?.querySelector(`[data-path="${CSS.escape(target)}"]`);
-      node?.scrollIntoView({ block: 'nearest' });
+      if (!node || !stageBox) return;
+      const box = stageBox.getBoundingClientRect();
+      const rect = node.getBoundingClientRect();
+      const seen =
+        rect.bottom > box.top &&
+        rect.top < box.bottom &&
+        rect.right > box.left &&
+        rect.left < box.right;
+      if (!seen) node.scrollIntoView({ block: 'nearest' });
     });
   });
 
@@ -416,7 +430,7 @@
           </button>
         {/if}
       {/each}
-      {#if !onDocument}
+      {#if counted}
         <span class="rz-focus__count">{countLabel}</span>
       {/if}
     </nav>
