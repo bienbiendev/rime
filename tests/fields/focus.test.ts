@@ -1447,6 +1447,35 @@ test('The footer, a group with no list, adds to the first list of the stage', as
   await expect(sections.last()).toHaveAttribute('data-selected', '');
 });
 
+test('The stage brings the selected node into view: from its card, and from its row', async ({
+  page,
+  request
+}) => {
+  const docId = await createPage(request);
+  await loginAs(page, ADMIN_EMAIL, PASSWORD);
+  await page.goto(panelUrl('pages', docId));
+
+  // The footer is last on the document's stage, below its five lists: its card opens the stage
+  // scrolled down to it, selected.
+  await page.locator('[data-focus-open="footer"]').click();
+  const footer = footerOnStage(page);
+  await expect(footer).toHaveAttribute('data-selected', '');
+  await expect(footer).toBeInViewport();
+
+  // The first block selected from its row, the stage goes back up; the footer's row, down again.
+  // Rows: the banner, the four of the sections, the footer.
+  const alpha = page
+    .locator('.rz-focus__renders > .rz-renders[data-list="sections"] > .rz-renders__item')
+    .first();
+  await page.locator('.rz-focus__panel').getByRole('tab', { name: 'Layers' }).click();
+  await rows(page).nth(1).click();
+  await expect(alpha).toHaveAttribute('data-selected', '');
+  await expect(alpha).toBeInViewport();
+  await expect(footer).not.toBeInViewport();
+  await page.locator('.rz-layers__item[data-path="footer"] > .rz-layers__row').click();
+  await expect(footer).toBeInViewport();
+});
+
 test('A block with no list, narrowed: no Blocks tab, "/" adds nothing, the panel rests on Layers', async ({
   page,
   request

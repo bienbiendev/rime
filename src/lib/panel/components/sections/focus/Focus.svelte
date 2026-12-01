@@ -17,7 +17,7 @@
   import PanelRight from '@lucide/svelte/icons/panel-right';
   import ToyBrick from '@lucide/svelte/icons/toy-brick';
   import X from '@lucide/svelte/icons/x';
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { toast } from 'svelte-sonner';
   import BlockPicker from '#lib/fields/blocks/component/picker/BlockPicker.svelte';
   import { getFocusContext, type SidebarTab } from './focus.svelte.js';
@@ -111,6 +111,24 @@
     if (!focus.inspected) return;
     untrack(() => {
       if (narrow) panelOpen = true;
+    });
+  });
+
+  /** The stage's own scrolling box, around the nodes it draws. */
+  let stageBox = $state<HTMLElement>();
+  /** The path of the first selected node: the one the stage keeps in view. */
+  const firstSelected = $derived(focus.selection[0]);
+
+  // The first selected node comes into view once the DOM draws it, the stage scrolling the least
+  // it can: one opened from its card, picked in the layers, reached with ⌘K or the arrows, added
+  // or moved. A node already in view stays where it is. A new stage, narrowed to the same node,
+  // brings it into view again.
+  $effect(() => {
+    const target = firstSelected;
+    if (focus.path === null || !target) return;
+    tick().then(() => {
+      const node = stageBox?.querySelector(`[data-path="${CSS.escape(target)}"]`);
+      node?.scrollIntoView({ block: 'nearest' });
     });
   });
 
@@ -473,7 +491,12 @@
       holds. A click beside the blocks selects the root; the blocks and their lists stop their own
       clicks.
     -->
-    <section class="rz-focus__renders" role="presentation" onclick={focus.selectRoot}>
+    <section
+      class="rz-focus__renders"
+      role="presentation"
+      onclick={focus.selectRoot}
+      bind:this={stageBox}
+    >
       {#key focus.path}
         <Stage {form} onRemove={requestRemove} />
       {/key}
