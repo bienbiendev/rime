@@ -58,12 +58,13 @@
     --rz-bg-active: oklch(from var(--rz-gray-19) l c h / 0.07);
     --rz-bg-overlay: oklch(from var(--rz-gray-0) l c h / 0.55);
 
-    --rz-border: oklch(from var(--rz-gray-19) l c h / 0.07);
-    --rz-border-strong: oklch(from var(--rz-gray-19) l c h / 0.12);
+    /* Light on dark reads weaker than dark on light at the same gap, so text and borders sit further from the page. */
+    --rz-border: oklch(from var(--rz-gray-19) l c h / 0.12);
+    --rz-border-strong: oklch(from var(--rz-gray-19) l c h / 0.2);
 
     --rz-fg: var(--rz-gray-17);
-    --rz-fg-muted: var(--rz-gray-12);
-    --rz-fg-subtle: var(--rz-gray-9);
+    --rz-fg-muted: var(--rz-gray-13);
+    --rz-fg-subtle: var(--rz-gray-11);
     --rz-fg-inverse: var(--rz-gray-2);
 
     --rz-accent-text: var(--rz-accent-soft);
