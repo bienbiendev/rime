@@ -1029,6 +1029,45 @@ test('The title crumb opens the document from a list, a reload reopens it, and E
   await expect(page).not.toHaveURL(/focus=/);
 });
 
+test('On the document, each list has an add under it that adds to it, and / adds to the first', async ({
+  page,
+  request
+}) => {
+  const docId = await createPage(request);
+  await loginAs(page, ADMIN_EMAIL, PASSWORD);
+  await page.goto(`${panelUrl('pages', docId)}?focus=`);
+
+  const renders = page.locator('.rz-blocks-focus__renders');
+  const listOf = (list: string) => renders.locator(`:scope > .rz-renders[data-list="${list}"]`);
+  const addUnder = (list: string) =>
+    renders.locator(`:scope > .rz-renders[data-list="${list}"] + .rz-stage-add`);
+
+  // One add per list, the empty ones included.
+  await expect(renders.locator(':scope > .rz-stage-add')).toHaveCount(5);
+  await expect(addUnder('sections')).toHaveCount(1);
+  await expect(addUnder('layout')).toHaveCount(1);
+
+  // `layout` takes one type: its add puts a call to action in it at once.
+  await addUnder('layout').getByRole('button').click();
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(listOf('layout').locator(':scope > .rz-renders__item')).toHaveCount(1);
+  await expect(listOf('sections').locator(':scope > .rz-renders__item')).toHaveCount(3);
+
+  // `twins` takes two: its add opens the picker on them.
+  await addUnder('twins').getByRole('button').click();
+  await expect(dialog(page).locator('.rz-block-tile')).toHaveCount(2);
+  await page.keyboard.press('Escape');
+  await expect(dialog(page)).toHaveCount(0);
+
+  // Nothing selected, / picks among the types of the first list, the sections.
+  await renders.click({ position: { x: 4, y: 4 } });
+  await expect(page.locator('.rz-layers__root')).toHaveClass(/rz-layers__root--selected/);
+  await page.keyboard.press('/');
+  await expect(dialog(page).locator('.rz-block-tile')).toHaveCount(5);
+  await dialog(page).locator('.rz-block-tile', { hasText: 'Paragraph' }).click();
+  await expect(listOf('sections').locator(':scope > .rz-renders__item')).toHaveCount(4);
+});
+
 test('The list in the document adds, duplicates, moves and deletes its blocks', async ({
   page,
   request

@@ -25,7 +25,6 @@
   import Palette from './Palette.svelte';
   import Inspector from './Inspector.svelte';
   import Stage from './Stage.svelte';
-  import StageAdd from './StageAdd.svelte';
   import { holdsBlocks } from './tree.js';
 
   const { form }: { form: DocumentFormContext } = $props();
@@ -57,12 +56,8 @@
     count === 1 ? t__('fields.blocks_count', '1') : t__('fields.blocks_count|m|p', String(count))
   );
 
-  /**
-   * "Add a block or type /" under the stage, while the home list has blocks. Empty, the open list
-   * has its message, and a nested one its `+`.
-   */
+  /** Where a block goes with nothing selected: the open list, else the first list on stage. */
   const homeList = $derived(focus.homeList());
-  const showAdd = $derived(!focus.locked && !!homeList && form.blocks.list(homeList).length > 0);
 
   let confirmRemove = $state(false);
 
@@ -458,9 +453,6 @@
       {#key focus.path}
         <Stage {form} onRemove={requestRemove} />
       {/key}
-      {#if showAdd && homeList}
-        <StageAdd list={homeList} />
-      {/if}
     </section>
 
     {#if narrow}
