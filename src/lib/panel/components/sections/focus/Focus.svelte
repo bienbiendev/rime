@@ -19,8 +19,8 @@
   import X from '@lucide/svelte/icons/x';
   import { untrack } from 'svelte';
   import { toast } from 'svelte-sonner';
-  import BlockPicker from '../picker/BlockPicker.svelte';
-  import { getBlocksFocusContext, type SidebarTab } from './focus.svelte.js';
+  import BlockPicker from '#lib/fields/blocks/component/picker/BlockPicker.svelte';
+  import { getFocusContext, type SidebarTab } from './focus.svelte.js';
   import Layers from './Layers.svelte';
   import Palette from './Palette.svelte';
   import Inspector from './Inspector.svelte';
@@ -29,7 +29,7 @@
 
   const { form }: { form: DocumentFormContext } = $props();
 
-  const focus = getBlocksFocusContext()!;
+  const focus = getFocusContext()!;
   const locale = getLocaleContext();
   /** The overlay starts where the navigation ends, folded or not. */
   const nav = getNavContext();
@@ -339,36 +339,36 @@
 </script>
 
 <div
-  class="rz-blocks-focus"
+  class="rz-focus"
   data-focus={focus.path}
   style:left={nav?.width ?? '0'}
   bind:clientWidth={width}
 >
-  <header class="rz-blocks-focus__header">
-    <nav class="rz-blocks-focus__crumbs" aria-label="breadcrumb">
+  <header class="rz-focus__header">
+    <nav class="rz-focus__crumbs" aria-label="breadcrumb">
       <!--
         The document's title: the current crumb on its stage, else the way to it. A document with
         no list on its stage has none to open: its title closes focus.
       -->
       {#if onDocument}
-        <span class="rz-blocks-focus__crumb rz-blocks-focus__crumb--current">
+        <span class="rz-focus__crumb rz-focus__crumb--current">
           {titleOrUntitled(form.title)}
         </span>
       {:else}
         <button
           type="button"
-          class="rz-blocks-focus__crumb"
+          class="rz-focus__crumb"
           onclick={() => (focus.isTarget('') ? focus.open('') : focus.close())}
         >
           {titleOrUntitled(form.title)}
         </button>
       {/if}
       {#each crumbs as crumb, index (crumb.target + (crumb.selected ?? ''))}
-        <span class="rz-blocks-focus__crumb-separator" aria-hidden="true">
+        <span class="rz-focus__crumb-separator" aria-hidden="true">
           <ChevronRight size={12} />
         </span>
         {#if index === crumbs.length - 1}
-          <span class="rz-blocks-focus__crumb rz-blocks-focus__crumb--current">
+          <span class="rz-focus__crumb rz-focus__crumb--current">
             {crumb.label}
             {#if builder?.get.localized}
               <sup>{locale.code}</sup>
@@ -377,7 +377,7 @@
         {:else}
           <button
             type="button"
-            class="rz-blocks-focus__crumb"
+            class="rz-focus__crumb"
             onclick={() => focus.open(crumb.target, crumb.selected)}
           >
             {crumb.label}
@@ -385,14 +385,14 @@
         {/if}
       {/each}
       {#if !onDocument}
-        <span class="rz-blocks-focus__count">{countLabel}</span>
+        <span class="rz-focus__count">{countLabel}</span>
       {/if}
     </nav>
 
-    <div class="rz-blocks-focus__header-actions">
+    <div class="rz-focus__header-actions">
       {#if narrow}
         <Button
-          class="rz-blocks-focus__panel-toggle"
+          class="rz-focus__panel-toggle"
           variant="ghost"
           size="icon-sm"
           icon={PanelRight}
@@ -418,9 +418,9 @@
     <Tabs.Root
       value={focus.tab}
       onValueChange={(value) => (focus.tab = value as SidebarTab)}
-      class="rz-blocks-focus__panel-tabs"
+      class="rz-focus__panel-tabs"
     >
-      <Tabs.List class="rz-blocks-focus__panel-list">
+      <Tabs.List class="rz-focus__panel-list">
         <Tabs.Trigger value="layers" data-label={t__('fields.layers')}>
           {t__('fields.layers')}
         </Tabs.Trigger>
@@ -433,33 +433,33 @@
           </Tabs.Trigger>
         {/if}
       </Tabs.List>
-      <Tabs.Content value="layers" class="rz-blocks-focus__panel-content">
-        <div class="rz-blocks-focus__panel-pad rz-blocks-focus__panel-pad--layers">
+      <Tabs.Content value="layers" class="rz-focus__panel-content">
+        <div class="rz-focus__panel-pad rz-focus__panel-pad--layers">
           <Layers {form} />
         </div>
       </Tabs.Content>
-      <Tabs.Content value="inspector" class="rz-blocks-focus__panel-content">
+      <Tabs.Content value="inspector" class="rz-focus__panel-content">
         {#if !focus.rootSelected}
           <Inspector {form} />
         {:else}
-          <p class="rz-blocks-focus__panel-hint">{t__('fields.pick_a_block')}</p>
+          <p class="rz-focus__panel-hint">{t__('fields.pick_a_block')}</p>
         {/if}
       </Tabs.Content>
       {#if !focus.locked}
-        <Tabs.Content value="add" class="rz-blocks-focus__panel-content">
-          <div class="rz-blocks-focus__panel-pad"><Palette {form} /></div>
+        <Tabs.Content value="add" class="rz-focus__panel-content">
+          <div class="rz-focus__panel-pad"><Palette {form} /></div>
         </Tabs.Content>
       {/if}
     </Tabs.Root>
   {/snippet}
 
-  <div class="rz-blocks-focus__body">
+  <div class="rz-focus__body">
     <!--
       The stage: the document's lists, the open list, or the narrowed block alone with what it
       holds. A click beside the blocks selects the root; the blocks and their lists stop their own
       clicks.
     -->
-    <section class="rz-blocks-focus__renders" role="presentation" onclick={focus.selectRoot}>
+    <section class="rz-focus__renders" role="presentation" onclick={focus.selectRoot}>
       {#key focus.path}
         <Stage {form} onRemove={requestRemove} />
       {/key}
@@ -467,17 +467,12 @@
 
     {#if narrow}
       <Sheet.Root bind:open={panelOpen}>
-        <Sheet.Content
-          showCloseButton={false}
-          side="right"
-          size="sm"
-          class="rz-blocks-focus__panel-sheet"
-        >
+        <Sheet.Content showCloseButton={false} side="right" size="sm" class="rz-focus__panel-sheet">
           {@render panel()}
         </Sheet.Content>
       </Sheet.Root>
     {:else}
-      <aside class="rz-blocks-focus__panel">{@render panel()}</aside>
+      <aside class="rz-focus__panel">{@render panel()}</aside>
     {/if}
   </div>
 
@@ -510,11 +505,11 @@
 </div>
 
 <style lang="postcss">
-  @import '../../../../panel/style/mixins/index.css';
+  @import '../../../style/mixins/index.css';
 
   /* The viewport beside the navigation, over the page and its sticky header; each column scrolls
      on its own. */
-  .rz-blocks-focus {
+  .rz-focus {
     --rz-fields-padding: var(--rz-size-6);
     container: rz-focus / inline-size;
     position: fixed;
@@ -525,7 +520,7 @@
     background-color: var(--rz-bg-page);
   }
 
-  .rz-blocks-focus__header {
+  .rz-focus__header {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -535,7 +530,7 @@
     border-bottom: 1px solid var(--rz-border);
   }
 
-  .rz-blocks-focus__crumbs {
+  .rz-focus__crumbs {
     display: flex;
     align-items: center;
     gap: var(--rz-size-1-5);
@@ -543,19 +538,19 @@
     font-size: var(--rz-text-sm);
   }
 
-  .rz-blocks-focus__crumb {
+  .rz-focus__crumb {
     white-space: nowrap;
     color: var(--rz-fg-subtle);
     &:is(button):hover {
       color: var(--rz-fg);
     }
-    &.rz-blocks-focus__crumb:first-child {
+    &.rz-focus__crumb:first-child {
       max-width: 200px;
       @mixin line-clamp 1;
     }
   }
 
-  .rz-blocks-focus__crumb--current {
+  .rz-focus__crumb--current {
     @mixin font-medium;
     color: var(--rz-fg);
     sup {
@@ -564,13 +559,13 @@
     }
   }
 
-  .rz-blocks-focus__crumb-separator {
+  .rz-focus__crumb-separator {
     display: flex;
     flex-shrink: 0;
     color: var(--rz-fg-subtle);
   }
 
-  .rz-blocks-focus__count {
+  .rz-focus__count {
     margin-left: var(--rz-size-1);
     font-size: var(--rz-text-xs);
     color: var(--rz-fg-subtle);
@@ -578,7 +573,7 @@
   }
 
   /* The ghost icon buttons, the panel's and the close one, are quiet until hovered. */
-  .rz-blocks-focus__header-actions {
+  .rz-focus__header-actions {
     --rz-button-ghost-fg: var(--rz-fg-muted);
     display: flex;
     align-items: center;
@@ -596,7 +591,7 @@
    *   --rz-focus-side: the panel, growing with the room, where a block's fields want some
    *   --rz-document-width: the blocks' column, 60rem
    */
-  .rz-blocks-focus__body {
+  .rz-focus__body {
     --rz-focus-side: clamp(26rem, 32cqi, 40rem);
     position: relative;
     display: grid;
@@ -605,31 +600,31 @@
   }
 
   /* A list, a group, and an add, in the blocks' column. */
-  .rz-blocks-focus__renders > :global(.rz-renders),
-  .rz-blocks-focus__renders > :global(.rz-renders__item),
-  .rz-blocks-focus__renders > :global(.rz-stage-add) {
+  .rz-focus__renders > :global(.rz-renders),
+  .rz-focus__renders > :global(.rz-renders__item),
+  .rz-focus__renders > :global(.rz-stage-add) {
     max-width: var(--rz-document-width, 60rem);
     margin-inline: auto;
   }
 
   /* Under the blocks, one gap further down. */
-  .rz-blocks-focus__renders > :global(.rz-stage-add) {
+  .rz-focus__renders > :global(.rz-stage-add) {
     margin-top: var(--rz-size-3);
   }
 
-  .rz-blocks-focus__panel,
-  .rz-blocks-focus__renders {
+  .rz-focus__panel,
+  .rz-focus__renders {
     min-width: 0;
     min-height: 0;
     overflow: auto;
   }
 
-  .rz-blocks-focus__panel {
+  .rz-focus__panel {
     background-color: var(--rz-bg-page);
     border-left: 1px solid var(--rz-border);
   }
 
-  .rz-blocks-focus__renders {
+  .rz-focus__renders {
     background-color: var(--rz-bg-well);
   }
 
@@ -637,7 +632,7 @@
    * Room around the blocks for the selected one's bar above, and below the last one so it does
    * not sit on the window's edge.
    */
-  .rz-blocks-focus__renders {
+  .rz-focus__renders {
     padding: var(--rz-size-14) var(--rz-size-8) var(--rz-size-32);
   }
 
@@ -645,7 +640,7 @@
    * The tabs on the panel's top edge, the content scrolling under them. In a column or a sheet,
    * outside the overlay, so it sets the padding its fields read.
    */
-  :global(.rz-blocks-focus__panel-tabs.rz-tabs[data-tabs-root]) {
+  :global(.rz-focus__panel-tabs.rz-tabs[data-tabs-root]) {
     /* Room on the left for a rich text's drag handle, which sits outside its field. */
     --rz-fields-padding: var(--rz-size-10);
     display: grid;
@@ -655,45 +650,45 @@
   }
 
   /* A track across the panel, its tabs sharing the width. */
-  :global(.rz-blocks-focus__panel-list.rz-tabs-list) {
+  :global(.rz-focus__panel-list.rz-tabs-list) {
     display: flex;
     width: auto;
     margin: var(--rz-size-2-5) var(--rz-size-3);
   }
-  :global(.rz-blocks-focus__panel-list .rz-tabs-trigger) {
+  :global(.rz-focus__panel-list .rz-tabs-trigger) {
     flex: 1;
   }
 
   /* A hairline between the tabs and what they show. */
-  :global(.rz-blocks-focus__panel-content.rz-tabs-content) {
+  :global(.rz-focus__panel-content.rz-tabs-content) {
     min-height: 0;
     margin: 0;
     overflow: auto;
     border-top: 1px solid var(--rz-border);
   }
 
-  .rz-blocks-focus__panel-pad {
+  .rz-focus__panel-pad {
     padding: var(--rz-size-3);
   }
 
-  .rz-blocks-focus__panel-pad--layers {
+  .rz-focus__panel-pad--layers {
     padding: var(--rz-size-1-5);
   }
 
-  .rz-blocks-focus__panel-hint {
+  .rz-focus__panel-hint {
     padding: var(--rz-size-8) var(--rz-size-4);
     text-align: center;
     font-size: var(--rz-text-sm);
     color: var(--rz-fg-subtle);
   }
 
-  :global(.rz-blocks-focus__panel-sheet) {
+  :global(.rz-focus__panel-sheet) {
     overflow: hidden;
   }
 
   /* Narrow: the stage alone, the panel in a sheet from the right, behind the header's button. */
   @container rz-focus (max-width: 52rem) {
-    .rz-blocks-focus__body {
+    .rz-focus__body {
       grid-template-columns: minmax(0, 1fr);
     }
   }

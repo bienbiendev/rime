@@ -9,7 +9,7 @@ const signInSuperAdmin = signIn(ADMIN_EMAIL, PASSWORD);
 test.use({ viewport: { width: 1600, height: 900 } });
 
 /**
- * The blocks focus mode, on the `pages` fixture: `sections` takes paragraph, image, keyFacts,
+ * The focus mode, on the `pages` fixture: `sections` takes paragraph, image, keyFacts,
  * grid and gallery, a grid holds `items` of paragraph and image, and `extras` is a summary field.
  *
  * Every test makes its own page, so one failing leaves the others their document.
@@ -60,7 +60,7 @@ const labelOf = (block: any): string =>
 
 /** The focus overlay covers the document header, so its own save button is the one to click. */
 async function save(page: Page) {
-  const focus = page.locator('.rz-blocks-focus');
+  const focus = page.locator('.rz-focus');
   const scope = (await focus.count()) ? focus : page;
   await scope.locator('button[type="submit"]').first().click();
 }
@@ -91,7 +91,7 @@ test('Focus opens from the field, carries the address, and closes with the chang
   await page.goto(panelUrl('pages', docId));
 
   await page.locator('[data-focus-open="sections"]').click();
-  await expect(page.locator('.rz-blocks-focus')).toBeVisible();
+  await expect(page.locator('.rz-focus')).toBeVisible();
   await expect(page).toHaveURL(/[?&]focus=sections/);
   // Three blocks at the root, one inside the grid, all unfolded.
   await expect(rows(page)).toHaveCount(4);
@@ -112,7 +112,7 @@ test('Focus opens from the field, carries the address, and closes with the chang
   await selectedRow(page).press('Escape');
   await expect(page.locator('.rz-layers__root')).toHaveClass(/rz-layers__root--selected/);
   await page.keyboard.press('Escape');
-  await expect(page.locator('.rz-blocks-focus')).toHaveCount(0);
+  await expect(page.locator('.rz-focus')).toHaveCount(0);
   await expect(page).not.toHaveURL(/focus=/);
   await expect(
     page.locator('fieldset[data-path="sections"] > .rz-blocks__list > .rz-block')
@@ -128,7 +128,7 @@ test('The keys select, add, duplicate, move and remove', async ({ page, request 
   const docId = await createPage(request);
   await loginAs(page, ADMIN_EMAIL, PASSWORD);
   await page.goto(`${panelUrl('pages', docId)}?focus=sections`);
-  await expect(page.locator('.rz-blocks-focus')).toBeVisible();
+  await expect(page.locator('.rz-focus')).toBeVisible();
   await expect(rows(page)).toHaveCount(4);
 
   // Rows on screen: paragraph, grid, the grid's paragraph, paragraph.
@@ -255,7 +255,7 @@ test('Focus on a field that is not a blocks list opens nothing', async ({ page, 
   await expect(
     page.locator('fieldset[data-path="sections"] > .rz-blocks__list > .rz-block')
   ).toHaveCount(3);
-  await expect(page.locator('.rz-blocks-focus')).toHaveCount(0);
+  await expect(page.locator('.rz-focus')).toHaveCount(0);
   await expect(page).not.toHaveURL(/focus=/);
 });
 
@@ -264,7 +264,7 @@ test('Space selects a block on the stage, as Enter does', async ({ page, request
   await loginAs(page, ADMIN_EMAIL, PASSWORD);
   await page.goto(`${panelUrl('pages', docId)}?focus=sections`);
 
-  const top = page.locator('.rz-blocks-focus__renders > .rz-renders > .rz-renders__item');
+  const top = page.locator('.rz-focus__renders > .rz-renders > .rz-renders__item');
   await top.nth(2).focus();
   await page.keyboard.press('Space');
   await expect(top.nth(2)).toHaveAttribute('data-selected', '');
@@ -327,15 +327,14 @@ test('A nested list adds blocks from its +, from the inspector, or under the sta
   await loginAs(page, ADMIN_EMAIL, PASSWORD);
   await page.goto(`${panelUrl('pages', docId)}?focus=sections`);
 
-  const focus = page.locator('.rz-blocks-focus');
-  const panel = focus.locator('.rz-blocks-focus__panel');
-  const stageAdd = focus.locator('.rz-blocks-focus__renders > .rz-stage-add');
-  const grid = focus.locator('.rz-blocks-focus__renders > .rz-renders > [data-type="grid"]');
+  const focus = page.locator('.rz-focus');
+  const panel = focus.locator('.rz-focus__panel');
+  const stageAdd = focus.locator('.rz-focus__renders > .rz-stage-add');
+  const grid = focus.locator('.rz-focus__renders > .rz-renders > [data-type="grid"]');
   const gridList = grid.locator('.site-grid__items > .rz-renders');
   const gridItems = gridList.locator(':scope > .rz-renders__item');
   const gridAdd = gridList.locator(':scope > .rz-renders__add');
-  const clickBeside = () =>
-    focus.locator('.rz-blocks-focus__renders').click({ position: { x: 4, y: 4 } });
+  const clickBeside = () => focus.locator('.rz-focus__renders').click({ position: { x: 4, y: 4 } });
 
   // Under the stage, a button adds to the open list. Nothing selected in the grid: no + in it.
   await expect(stageAdd).toHaveCount(1);
@@ -404,15 +403,12 @@ test('A summary field is one row that opens focus', async ({ page, request }) =>
   await expect(extras.locator('.rz-blocks__count')).toHaveText(/0 blocks/);
 
   await extras.locator('[data-focus-open="extras"]').click();
-  await expect(page.locator('.rz-blocks-focus')).toBeVisible();
+  await expect(page.locator('.rz-focus')).toBeVisible();
   await expect(page).toHaveURL(/[?&]focus=extras/);
   await addViaCommand(page, /^Paragraph$/);
   await expect(rows(page)).toHaveCount(1);
-  await page
-    .locator('.rz-blocks-focus__header-actions')
-    .getByRole('button', { name: 'Close' })
-    .click();
-  await expect(page.locator('.rz-blocks-focus')).toHaveCount(0);
+  await page.locator('.rz-focus__header-actions').getByRole('button', { name: 'Close' }).click();
+  await expect(page.locator('.rz-focus')).toHaveCount(0);
   await expect(extras.locator('.rz-blocks__count')).toHaveText(/1 block/);
 
   // The block added in focus is saved with the document
@@ -431,14 +427,14 @@ test('The renders draw the blocks, a click selects one, the panel follows', asyn
   await page.goto(`${panelUrl('pages', docId)}?focus=sections`);
 
   // The stack of renders beside one panel, open on its Layers tab.
-  const focus = page.locator('.rz-blocks-focus');
-  const panel = focus.locator('.rz-blocks-focus__panel');
+  const focus = page.locator('.rz-focus');
+  const panel = focus.locator('.rz-focus__panel');
   const tab = (name: string) => panel.getByRole('tab', { name });
   await expect(tab('Layers')).toHaveAttribute('data-state', 'active');
   await expect(rows(page)).toHaveCount(4);
 
   // The paragraph's render mounts its rich-text field, in the render's own size, 1.3rem.
-  const items = focus.locator('.rz-blocks-focus__renders > .rz-renders > .rz-renders__item');
+  const items = focus.locator('.rz-focus__renders > .rz-renders > .rz-renders__item');
   await expect(items).toHaveCount(3);
   await expect(items.nth(0).locator('.site-paragraph .ProseMirror')).toHaveText('Alpha');
   await expect(items.nth(0).locator('.site-paragraph')).toHaveCSS('font-size', '20.8px');
@@ -469,7 +465,7 @@ test('The renders draw the blocks, a click selects one, the panel follows', asyn
   await page.keyboard.type(' plus');
 
   // A click beside the blocks selects the root again: nothing to inspect, the types to add.
-  await focus.locator('.rz-blocks-focus__renders').click({ position: { x: 4, y: 4 } });
+  await focus.locator('.rz-focus__renders').click({ position: { x: 4, y: 4 } });
   await expect(inner).not.toHaveAttribute('data-selected', '');
   await expect(page.locator('.rz-layers__root')).toHaveClass(/rz-layers__root--selected/);
   await expect(tab('Blocks')).toHaveAttribute('data-state', 'active');
@@ -490,8 +486,8 @@ test('A text field is edited where the render draws it', async ({ page, request 
   await loginAs(page, ADMIN_EMAIL, PASSWORD);
   await page.goto(`${panelUrl('pages', docId)}?focus=sections`);
 
-  const focus = page.locator('.rz-blocks-focus');
-  const panel = focus.locator('.rz-blocks-focus__panel');
+  const focus = page.locator('.rz-focus');
+  const panel = focus.locator('.rz-focus__panel');
   const tab = (name: string) => panel.getByRole('tab', { name });
 
   // The grid's render draws its title with TextInline: its own h2, editable.
@@ -542,7 +538,7 @@ test('A paste into a text drawn by the render keeps one line, and Ctrl+Z removes
   await loginAs(page, ADMIN_EMAIL, PASSWORD);
   await page.goto(`${panelUrl('pages', docId)}?focus=sections`);
 
-  const focus = page.locator('.rz-blocks-focus');
+  const focus = page.locator('.rz-focus');
   const title = focus.locator('.site-grid__title');
   await expect(title).toHaveText('Grid');
 
@@ -557,7 +553,7 @@ test('A paste into a text drawn by the render keeps one line, and Ctrl+Z removes
     );
   });
   await expect(title).toHaveText('Grid a b');
-  await expect(focus.locator('.rz-blocks-focus__panel input.rz-input')).toHaveValue('Grid a b');
+  await expect(focus.locator('.rz-focus__panel input.rz-input')).toHaveValue('Grid a b');
 
   await page.keyboard.press('ControlOrMeta+z');
   await expect(title).toHaveText('Grid');
@@ -573,7 +569,7 @@ test('An empty list opens the panel on the types to add', async ({ page, request
   await loginAs(page, ADMIN_EMAIL, PASSWORD);
   await page.goto(`${panelUrl('pages', docId)}?focus=sections`);
 
-  const panel = page.locator('.rz-blocks-focus__panel');
+  const panel = page.locator('.rz-focus__panel');
   await expect(panel.getByRole('tab', { name: 'Blocks' })).toHaveAttribute('data-state', 'active');
   await expect(panel.locator('.rz-palette__item')).toHaveCount(5);
 });
@@ -586,9 +582,9 @@ test('The selected render has a bar above with its arrows, the panel three tabs'
   await loginAs(page, ADMIN_EMAIL, PASSWORD);
   await page.goto(`${panelUrl('pages', docId)}?focus=sections`);
 
-  const focus = page.locator('.rz-blocks-focus');
-  const items = focus.locator('.rz-blocks-focus__renders > .rz-renders > .rz-renders__item');
-  const panel = focus.locator('.rz-blocks-focus__panel');
+  const focus = page.locator('.rz-focus');
+  const items = focus.locator('.rz-focus__renders > .rz-renders > .rz-renders__item');
+  const panel = focus.locator('.rz-focus__panel');
   const tab = (name: string) => panel.getByRole('tab', { name });
 
   // The panel opens on its Layers tab.
@@ -661,10 +657,10 @@ test('A list without renders is rows, its nested lists under them, its fields in
   await loginAs(page, ADMIN_EMAIL, PASSWORD);
   await page.goto(`${panelUrl('pages', docId)}?focus=plain`);
 
-  const focus = page.locator('.rz-blocks-focus');
-  const panel = focus.locator('.rz-blocks-focus__panel');
+  const focus = page.locator('.rz-focus');
+  const panel = focus.locator('.rz-focus__panel');
   const tab = (name: string) => panel.getByRole('tab', { name });
-  const top = focus.locator('.rz-blocks-focus__renders > .rz-renders > .rz-renders__item');
+  const top = focus.locator('.rz-focus__renders > .rz-renders > .rz-renders__item');
 
   // Each block is a row; the columns' note sits under it, on the same stage.
   await expect(top).toHaveCount(2);
@@ -706,9 +702,9 @@ test('A block holding a group shows the group folded in the inspector', async ({
   await loginAs(page, ADMIN_EMAIL, PASSWORD);
   await page.goto(`${panelUrl('pages', docId)}?focus=plain`);
 
-  const focus = page.locator('.rz-blocks-focus');
-  const panel = focus.locator('.rz-blocks-focus__panel');
-  await focus.locator('.rz-blocks-focus__renders > .rz-renders > .rz-renders__item').click();
+  const focus = page.locator('.rz-focus');
+  const panel = focus.locator('.rz-focus__panel');
+  await focus.locator('.rz-focus__renders > .rz-renders > .rz-renders__item').click();
 
   // The group is folded, its preview reads the author
   const group = panel.locator('.rz-group-field__wrapper');
@@ -722,8 +718,8 @@ test('A list of one type adds it at once, without the picker', async ({ page, re
   await page.goto(`${panelUrl('pages', docId)}?focus=plain`);
 
   // The columns' cells take notes only: their + adds one straight away.
-  const focus = page.locator('.rz-blocks-focus');
-  const columns = focus.locator('.rz-blocks-focus__renders > .rz-renders > [data-type="columns"]');
+  const focus = page.locator('.rz-focus');
+  const columns = focus.locator('.rz-focus__renders > .rz-renders > [data-type="columns"]');
   const cells = columns.locator('.rz-renders[data-list$=".cells"]');
   await columns.locator(':scope > .rz-default-render > .rz-default-render__row').click();
   await cells.locator(':scope > .rz-renders__add').click();
@@ -742,9 +738,9 @@ test('A type drags from the Blocks tab into a list without renders, shaped as a 
   await loginAs(page, ADMIN_EMAIL, PASSWORD);
   await page.goto(`${panelUrl('pages', docId)}?focus=plain`);
 
-  const focus = page.locator('.rz-blocks-focus');
-  const panel = focus.locator('.rz-blocks-focus__panel');
-  const list = focus.locator('.rz-blocks-focus__renders > .rz-renders');
+  const focus = page.locator('.rz-focus');
+  const panel = focus.locator('.rz-focus__panel');
+  const list = focus.locator('.rz-focus__renders > .rz-renders');
   const top = list.locator(':scope > .rz-renders__item');
   await panel.getByRole('tab', { name: 'Blocks' }).click();
 
@@ -776,9 +772,9 @@ test('Focus on a block narrows the stage to it and its lists, Escape widens it a
   await loginAs(page, ADMIN_EMAIL, PASSWORD);
   await page.goto(`${panelUrl('pages', docId)}?focus=plain`);
 
-  const focus = page.locator('.rz-blocks-focus');
-  const panel = focus.locator('.rz-blocks-focus__panel');
-  const top = focus.locator('.rz-blocks-focus__renders > .rz-renders > .rz-renders__item');
+  const focus = page.locator('.rz-focus');
+  const panel = focus.locator('.rz-focus__panel');
+  const top = focus.locator('.rz-focus__renders > .rz-renders > .rz-renders__item');
 
   // The inspector's head holds the way in; the note has nothing to narrow to.
   const focusButton = panel
@@ -831,9 +827,9 @@ test('Opened from a nested list in the document, focus narrows to its block, sel
   await page.locator('.rz-block__title-button', { hasText: 'Columns' }).click();
   await page.locator('[data-focus-open="plain.1.cells"]').click();
 
-  const focus = page.locator('.rz-blocks-focus');
-  const panel = focus.locator('.rz-blocks-focus__panel');
-  const top = focus.locator('.rz-blocks-focus__renders > .rz-renders > .rz-renders__item');
+  const focus = page.locator('.rz-focus');
+  const panel = focus.locator('.rz-focus__panel');
+  const top = focus.locator('.rz-focus__renders > .rz-renders > .rz-renders__item');
   await expect(page).toHaveURL(/[?&]focus=plain\.1(&|$)/);
   await expect(top).toHaveCount(1);
   await expect(top.nth(0)).toHaveAttribute('data-selected', '');
@@ -855,8 +851,8 @@ test('A nested block opened in the editor shows the whole way down', async ({ pa
   await cells.locator('.rz-repeatable-actions button').first().click();
   await page.locator('[data-focus-block]').click();
 
-  const crumbs = page.locator('.rz-blocks-focus__crumbs');
-  await expect(crumbs.locator('.rz-blocks-focus__crumb--current')).toHaveText(/Cells/);
+  const crumbs = page.locator('.rz-focus__crumbs');
+  await expect(crumbs.locator('.rz-focus__crumb--current')).toHaveText(/Cells/);
   await expect(crumbs.getByRole('button', { name: 'Columns' })).toBeVisible();
   await expect(page.locator('.rz-layers__root-title')).toHaveText('Columns');
 });
@@ -889,8 +885,8 @@ test('A list in a tab of a block is on the stage and in the layers, and takes a 
   await loginAs(page, ADMIN_EMAIL, PASSWORD);
   await page.goto(`${panelUrl('pages', docId)}?focus=plain`);
 
-  const focus = page.locator('.rz-blocks-focus');
-  const shelf = focus.locator('.rz-blocks-focus__renders > .rz-renders > [data-type="shelf"]');
+  const focus = page.locator('.rz-focus');
+  const shelf = focus.locator('.rz-focus__renders > .rz-renders > [data-type="shelf"]');
   const cards = shelf.locator('.rz-renders[data-list="plain.0.more.cards"]');
   const cardItems = cards.locator(':scope > .rz-renders__item');
 
@@ -929,7 +925,7 @@ test('"Open the editor" on a list in a group of a block opens that list alone', 
   await page.locator('[data-focus-open="plain.0.extra.labels"]').click();
 
   // The list is the stage: its note alone, not the shelf it sits in.
-  const list = page.locator('.rz-blocks-focus__renders > .rz-renders');
+  const list = page.locator('.rz-focus__renders > .rz-renders');
   const items = list.locator(':scope > .rz-renders__item');
   await expect(page).toHaveURL(/[?&]focus=plain\.0\.extra\.labels(&|$)/);
   await expect(list).toHaveAttribute('data-list', 'plain.0.extra.labels');
@@ -940,8 +936,8 @@ test('"Open the editor" on a list in a group of a block opens that list alone', 
   await expect(page.locator('.rz-layers__root-title')).toHaveText('Shelf › Labels');
 
   // The way down names the shelf, then the list.
-  const crumbs = page.locator('.rz-blocks-focus__crumbs');
-  await expect(crumbs.locator('.rz-blocks-focus__crumb--current')).toHaveText(/Labels/);
+  const crumbs = page.locator('.rz-focus__crumbs');
+  await expect(crumbs.locator('.rz-focus__crumb--current')).toHaveText(/Labels/);
   await expect(crumbs.getByRole('button', { name: 'Shelf', exact: true })).toBeVisible();
 });
 
@@ -960,12 +956,12 @@ test('"Open the editor" in the header opens the document: its lists under their 
   await page.goto(panelUrl('pages', docId));
 
   await page.locator('.rz-document-actions [data-focus-open=""]').click();
-  const focus = page.locator('.rz-blocks-focus');
+  const focus = page.locator('.rz-focus');
   await expect(focus).toBeVisible();
   await expect(page).toHaveURL(/[?&]focus=(&|$)/);
 
   // Every list of the document, each under its label.
-  const renders = focus.locator('.rz-blocks-focus__renders');
+  const renders = focus.locator('.rz-focus__renders');
   await expect(renders.locator(':scope > .rz-renders')).toHaveCount(5);
   await expect(renders.locator(':scope > .rz-stage__label')).toHaveText(DOCUMENT_LISTS);
   await expect(renders.locator(':scope > .rz-renders').first()).toHaveAttribute(
@@ -978,10 +974,10 @@ test('"Open the editor" in the header opens the document: its lists under their 
   await expect(page.locator('.rz-layers__child-label')).toHaveText(DOCUMENT_LISTS);
   // The banner's row, then the four of the sections.
   await expect(rows(page)).toHaveCount(5);
-  const crumbs = focus.locator('.rz-blocks-focus__crumbs');
-  await expect(crumbs.locator('.rz-blocks-focus__crumb--current')).toHaveText('Focus mode');
+  const crumbs = focus.locator('.rz-focus__crumbs');
+  await expect(crumbs.locator('.rz-focus__crumb--current')).toHaveText('Focus mode');
   await expect(crumbs.locator('button')).toHaveCount(0);
-  await expect(crumbs.locator('.rz-blocks-focus__count')).toHaveCount(0);
+  await expect(crumbs.locator('.rz-focus__count')).toHaveCount(0);
 
   // Beta drags from the sections into the extras, which take paragraphs too.
   const extras = page.locator('.rz-layers__list[data-list="extras"]');
@@ -1010,16 +1006,16 @@ test('The title crumb opens the document from a list, a reload reopens it, and E
   await loginAs(page, ADMIN_EMAIL, PASSWORD);
   await page.goto(`${panelUrl('pages', docId)}?focus=sections`);
 
-  const focus = page.locator('.rz-blocks-focus');
-  const crumbs = focus.locator('.rz-blocks-focus__crumbs');
-  const lists = focus.locator('.rz-blocks-focus__renders > .rz-renders');
+  const focus = page.locator('.rz-focus');
+  const crumbs = focus.locator('.rz-focus__crumbs');
+  const lists = focus.locator('.rz-focus__renders > .rz-renders');
   await expect(lists).toHaveCount(1);
 
   // From the list, the title opens the document's stage.
   await crumbs.getByRole('button', { name: 'Focus mode' }).click();
   await expect(page).toHaveURL(/[?&]focus=(&|$)/);
   await expect(lists).toHaveCount(5);
-  await expect(crumbs.locator('.rz-blocks-focus__crumb--current')).toHaveText('Focus mode');
+  await expect(crumbs.locator('.rz-focus__crumb--current')).toHaveText('Focus mode');
 
   // The address reopens it.
   await page.reload();
@@ -1043,13 +1039,10 @@ test('Escape goes back as the back button does: from the document the title crum
 
   // "Open the editor" on the sections, then the title crumb: two entries of the history.
   await page.locator('[data-focus-open="sections"]').click();
-  const focus = page.locator('.rz-blocks-focus');
-  const lists = focus.locator('.rz-blocks-focus__renders > .rz-renders');
+  const focus = page.locator('.rz-focus');
+  const lists = focus.locator('.rz-focus__renders > .rz-renders');
   await expect(page).toHaveURL(/[?&]focus=sections(&|$)/);
-  await focus
-    .locator('.rz-blocks-focus__crumbs')
-    .getByRole('button', { name: 'Focus mode' })
-    .click();
+  await focus.locator('.rz-focus__crumbs').getByRole('button', { name: 'Focus mode' }).click();
   await expect(page).toHaveURL(/[?&]focus=(&|$)/);
   await expect(lists).toHaveCount(5);
 
@@ -1073,7 +1066,7 @@ test('On the document, each list has an add under it that adds to it, and / adds
   await loginAs(page, ADMIN_EMAIL, PASSWORD);
   await page.goto(`${panelUrl('pages', docId)}?focus=`);
 
-  const renders = page.locator('.rz-blocks-focus__renders');
+  const renders = page.locator('.rz-focus__renders');
   const listOf = (list: string) => renders.locator(`:scope > .rz-renders[data-list="${list}"]`);
   const addUnder = (list: string) =>
     renders.locator(`:scope > .rz-renders[data-list="${list}"] + .rz-stage-add`);
@@ -1125,7 +1118,7 @@ async function readBanner(page: Page, docId: string) {
 
 /** The banner on the stage: a node out of any list. */
 const bannerOnStage = (page: Page) =>
-  page.locator('.rz-blocks-focus__renders > .rz-renders__item[data-kind="group"]');
+  page.locator('.rz-focus__renders > .rz-renders__item[data-kind="group"]');
 
 /** The banner's card in the form. */
 const bannerCard = (page: Page) =>
@@ -1151,8 +1144,8 @@ test('A group with a render is a card of its values that opens the document, the
 
   // It never unfolds: a click opens the document's stage, the banner selected, its fields shown.
   await head.click();
-  const focus = page.locator('.rz-blocks-focus');
-  const panel = focus.locator('.rz-blocks-focus__panel');
+  const focus = page.locator('.rz-focus');
+  const panel = focus.locator('.rz-focus__panel');
   await expect(focus).toBeVisible();
   await expect(page).toHaveURL(/[?&]focus=(&|$)/);
   const banner = bannerOnStage(page);
@@ -1166,10 +1159,7 @@ test('A group with a render is a card of its values that opens the document, the
   await expect(panel.locator('input[name="banner.heading"]')).toHaveValue('Hi');
 
   // Closed, the card is the same: its preview, no field. A click on the preview opens it too.
-  await focus
-    .locator('.rz-blocks-focus__header-actions')
-    .getByRole('button', { name: 'Close' })
-    .click();
+  await focus.locator('.rz-focus__header-actions').getByRole('button', { name: 'Close' }).click();
   await expect(focus).toHaveCount(0);
   await expect(card.locator('input[name="banner.heading"]')).toHaveCount(0);
   await card.locator('.rz-group-field__preview').click();
@@ -1184,7 +1174,7 @@ test('The banner is edited in its render and in the inspector, each showing the 
   await loginAs(page, ADMIN_EMAIL, PASSWORD);
   await page.goto(`${panelUrl('pages', docId)}?focus=`);
 
-  const panel = page.locator('.rz-blocks-focus__panel');
+  const panel = page.locator('.rz-focus__panel');
   const banner = bannerOnStage(page);
   const heading = banner.locator('.site-banner__heading');
   const input = panel.locator('input[name="banner.heading"]');
@@ -1222,8 +1212,8 @@ test('The banner places its list, adds to it, keeps its other fields in the insp
   await loginAs(page, ADMIN_EMAIL, PASSWORD);
   await page.goto(`${panelUrl('pages', docId)}?focus=`);
 
-  const focus = page.locator('.rz-blocks-focus');
-  const panel = focus.locator('.rz-blocks-focus__panel');
+  const focus = page.locator('.rz-focus');
+  const panel = focus.locator('.rz-focus__panel');
   const banner = bannerOnStage(page);
   const tiles = banner.locator('.site-banner__tiles');
   const tileItems = tiles.locator(':scope > .rz-renders__item');
@@ -1300,17 +1290,17 @@ test('?focus= on the banner narrows to it, Escape goes to the document, and its 
   await loginAs(page, ADMIN_EMAIL, PASSWORD);
   await page.goto(`${panelUrl('pages', docId)}?focus=banner`);
 
-  const focus = page.locator('.rz-blocks-focus');
-  const panel = focus.locator('.rz-blocks-focus__panel');
-  const renders = focus.locator('.rz-blocks-focus__renders');
-  const crumbs = focus.locator('.rz-blocks-focus__crumbs');
+  const focus = page.locator('.rz-focus');
+  const panel = focus.locator('.rz-focus__panel');
+  const renders = focus.locator('.rz-focus__renders');
+  const crumbs = focus.locator('.rz-focus__crumbs');
 
   // The banner alone, selected, its fields in the panel; its tile is the one row.
   await expect(bannerOnStage(page)).toHaveAttribute('data-selected', '');
   await expect(renders.locator(':scope > .rz-renders')).toHaveCount(0);
   await expect(page.locator('.rz-layers__root-title')).toHaveText('Banner');
   await expect(rows(page)).toHaveCount(1);
-  await expect(crumbs.locator('.rz-blocks-focus__crumb--current')).toContainText('Banner');
+  await expect(crumbs.locator('.rz-focus__crumb--current')).toContainText('Banner');
   await expect(panel.locator('input[name="banner.heading"]')).toHaveValue('Hi');
 
   // Escape clears the selection, then goes to the document's stage.
@@ -1326,7 +1316,7 @@ test('?focus= on the banner narrows to it, Escape goes to the document, and its 
     'data-list',
     'banner.tiles'
   );
-  await expect(crumbs.locator('.rz-blocks-focus__crumb--current')).toContainText('Tiles');
+  await expect(crumbs.locator('.rz-focus__crumb--current')).toContainText('Tiles');
   await expect(page.locator('.rz-layers__root-title')).toHaveText('Banner');
   await crumbs.getByRole('button', { name: 'Banner', exact: true }).click();
   await expect(page).toHaveURL(/[?&]focus=banner(&|$)/);
@@ -1341,18 +1331,15 @@ test('A required field of the banner left empty marks its card invalid', async (
   await loginAs(page, ADMIN_EMAIL, PASSWORD);
   await page.goto(`${panelUrl('pages', docId)}?focus=`);
 
-  const focus = page.locator('.rz-blocks-focus');
+  const focus = page.locator('.rz-focus');
   await bannerOnStage(page).click({ position: { x: 4, y: 4 } });
-  const input = focus.locator('.rz-blocks-focus__panel input[name="banner.heading"]');
+  const input = focus.locator('.rz-focus__panel input[name="banner.heading"]');
   await input.fill('');
   await input.blur();
 
   // The save is held; in the form, the card carries the mark its fields would.
   await expect(focus.locator('button[type="submit"]').first()).toBeDisabled();
-  await focus
-    .locator('.rz-blocks-focus__header-actions')
-    .getByRole('button', { name: 'Close' })
-    .click();
+  await focus.locator('.rz-focus__header-actions').getByRole('button', { name: 'Close' }).click();
   await expect(focus).toHaveCount(0);
   await expect(bannerCard(page)).toHaveClass(/rz-group-field__wrapper--invalid/);
 });
@@ -1387,10 +1374,10 @@ test('A render on a group inside a block is not used, and says so; the banner hi
 
   // The quote's source unfolds in the inspector, as a group of the form; it is no row.
   await page.goto(`${panelUrl('pages', docId)}?focus=plain`);
-  const focus = page.locator('.rz-blocks-focus');
-  await focus.locator('.rz-blocks-focus__renders > .rz-renders > .rz-renders__item').click();
+  const focus = page.locator('.rz-focus');
+  await focus.locator('.rz-focus__renders > .rz-renders > .rz-renders__item').click();
   const source = focus
-    .locator('.rz-blocks-focus__panel .rz-group-field__trigger')
+    .locator('.rz-focus__panel .rz-group-field__trigger')
     .filter({ hasText: 'Source' });
   await expect(source).toHaveAttribute('aria-expanded', 'false');
   await expect(rows(page)).toHaveCount(1);
@@ -1510,14 +1497,14 @@ test.describe('On a narrow screen', () => {
     await loginAs(page, ADMIN_EMAIL, PASSWORD);
     await page.goto(`${panelUrl('pages', docId)}?focus=sections`);
 
-    const focus = page.locator('.rz-blocks-focus');
-    const renders = focus.locator('.rz-blocks-focus__renders');
-    const sheet = page.locator('.rz-blocks-focus__panel-sheet');
+    const focus = page.locator('.rz-focus');
+    const renders = focus.locator('.rz-focus__renders');
+    const sheet = page.locator('.rz-focus__panel-sheet');
     await expect(renders).toBeVisible();
     await expect(sheet).toHaveCount(0);
 
     // The header button opens the panel; picking a layer puts it away, to see the block.
-    await focus.locator('.rz-blocks-focus__panel-toggle').click();
+    await focus.locator('.rz-focus__panel-toggle').click();
     await expect(sheet).toBeVisible();
     await sheet.locator('.rz-layers__row').first().click();
     await expect(sheet).toHaveCount(0);

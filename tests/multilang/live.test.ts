@@ -214,6 +214,6 @@ test('In live edit, a group with a render unfolds inline, and no focus mode open
   await trigger.click();
   await expect(trigger).toHaveAttribute('aria-expanded', 'true');
   await expect(page.locator('input[name="social.handle"]')).toBeVisible();
-  await expect(page.locator('.rz-blocks-focus')).toHaveCount(0);
+  await expect(page.locator('.rz-focus')).toHaveCount(0);
   await expect(page).not.toHaveURL(/focus=/);
 });

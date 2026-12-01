@@ -40,7 +40,7 @@
 </div>
 
 <style lang="postcss">
-  @import '../../../../panel/style/mixins/index.css';
+  @import '../../../style/mixins/index.css';
 
   .rz-default-render {
     @mixin surface raised;

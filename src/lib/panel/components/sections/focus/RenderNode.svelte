@@ -8,7 +8,7 @@
   import Focus from '@lucide/svelte/icons/focus';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import DefaultRender from './DefaultRender.svelte';
-  import { getBlocksFocusContext } from './focus.svelte.js';
+  import { getFocusContext } from './focus.svelte.js';
   import Renders from './Renders.svelte';
   import type { FocusNode } from './tree.js';
 
@@ -16,7 +16,7 @@
   type Props = { form: DocumentFormContext; node: FocusNode; onRemove: () => void };
   const { form, node, onRemove }: Props = $props();
 
-  const focus = getBlocksFocusContext()!;
+  const focus = getFocusContext()!;
   const locale = getLocaleContext();
   /** A block's type; a group has none. */
   const config = $derived(node.kind === 'block' ? node.config : undefined);
@@ -167,7 +167,7 @@
 </div>
 
 <style lang="postcss">
-  @import '../../../../panel/style/mixins/index.css';
+  @import '../../../style/mixins/index.css';
 
   /* A block under the pointer: a dashed frame, on the innermost block only. */
   .rz-renders__item {

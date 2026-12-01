@@ -128,7 +128,7 @@ export function getCommandsContext() {
  *
  * Its depth is one more than the scope it sits in, and the components under it sit one deeper:
  *
- *   Document 1 > BlocksFocus 2 > RichText 3
+ *   Document 1 > Focus 2 > RichText 3
  *
  * `depth: 0` puts it with the panel's own, below every page: the language, the navigation.
  */

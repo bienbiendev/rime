@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { DocumentFormContext } from '#lib/panel/context/documentForm.svelte.js';
-  import { getBlocksFocusContext } from './focus.svelte.js';
+  import { getFocusContext } from './focus.svelte.js';
   import RenderNode from './RenderNode.svelte';
   import Renders from './Renders.svelte';
   import StageAdd from './StageAdd.svelte';
@@ -9,7 +9,7 @@
   type Props = { form: DocumentFormContext; onRemove: () => void };
   const { form, onRemove }: Props = $props();
 
-  const focus = getBlocksFocusContext()!;
+  const focus = getFocusContext()!;
 
   /** The document's stage: each list has its own "Add a block or type /", empty or not. */
   const onDocument = $derived(focus.path === '');
@@ -67,7 +67,7 @@
   }
 
   /* A group, out of any list, starts as far down as a list's label does. */
-  :global(.rz-blocks-focus__renders > .rz-renders__item:not(:first-child)) {
+  :global(.rz-focus__renders > .rz-renders__item:not(:first-child)) {
     margin-top: var(--rz-size-10);
   }
 </style>

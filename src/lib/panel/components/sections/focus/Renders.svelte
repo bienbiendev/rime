@@ -6,7 +6,7 @@
   import { useSortable } from '#lib/panel/util/Sortable.js';
   import Plus from '@lucide/svelte/icons/plus';
   import type Sortable from 'sortablejs';
-  import { getBlocksFocusContext } from './focus.svelte.js';
+  import { getFocusContext } from './focus.svelte.js';
   import RenderNode from './RenderNode.svelte';
 
   /**
@@ -25,7 +25,7 @@
   };
   const { form, list, only, holder, class: className, onRemove }: Props = $props();
 
-  const focus = getBlocksFocusContext()!;
+  const focus = getFocusContext()!;
   const nodes = $derived(
     only === undefined
       ? focus.nodesOf(list)
@@ -66,7 +66,7 @@
   // svelte-ignore state_referenced_locally
   const { sortable } = useSortable({
     group: {
-      name: 'rz-blocks-layers',
+      name: 'rz-focus-layers',
       pull: true,
       put: (to, _from, dragged) =>
         form.blocks.accepts(to.el.dataset.list ?? '', (dragged as HTMLElement).dataset.type ?? '')

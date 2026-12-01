@@ -91,10 +91,10 @@ test('⌘K opens the editor on the whole document, a line it drops once the edit
   await expect(dialog(page)).toBeVisible();
   await line(page, 'Document', /^Open the editor$/).click();
   await expect(dialog(page)).toHaveCount(0);
-  const focus = page.locator('.rz-blocks-focus');
+  const focus = page.locator('.rz-focus');
   await expect(focus).toBeVisible();
   await expect(page).toHaveURL(/[?&]focus=(&|$)/);
-  await expect(focus.locator('.rz-blocks-focus__renders > .rz-renders')).toHaveCount(5);
+  await expect(focus.locator('.rz-focus__renders > .rz-renders')).toHaveCount(5);
 
   await page.keyboard.press('Control+k');
   await expect(dialog(page)).toBeVisible();
@@ -155,7 +155,7 @@ test('In focus mode, ⌘K in the editor lists the text first, and Escape closes 
   const docId = await createPage(request, 'Focus commands');
   await loginAs(page, ADMIN_EMAIL, PASSWORD);
   await page.goto(`${panelUrl('pages', docId)}?focus=sections`);
-  const focus = page.locator('.rz-blocks-focus');
+  const focus = page.locator('.rz-focus');
   await expect(focus).toBeVisible();
 
   // Nothing selected: the types to add come first, before the document's own.
@@ -170,7 +170,7 @@ test('In focus mode, ⌘K in the editor lists the text first, and Escape closes 
   await expect(row).toHaveClass(/rz-layers__row--selected/);
   // The row's pencil turns the panel to the block's fields.
   await row.getByRole('button', { name: 'Edit' }).click();
-  const editor = focus.locator('.rz-blocks-focus__panel .ProseMirror');
+  const editor = focus.locator('.rz-focus__panel .ProseMirror');
   await editor.click();
 
   // The editor's items come first, the blocks' after them.

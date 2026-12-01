@@ -28,7 +28,7 @@ import {
   type Source
 } from './tree.js';
 
-const KEY = 'rime.blocks-focus';
+const KEY = 'rime.focus';
 
 /**
  * The query parameter that names what focus is open on: the document, `?focus=`, a list,
@@ -38,7 +38,7 @@ const KEY = 'rime.blocks-focus';
 const FOCUS_PARAM = 'focus';
 
 /** What focus is open on, and how many of its own entries the history holds up to this one. */
-type PageState = { blocksFocus?: string; blocksFocusDepth?: number };
+type PageState = { focus?: string; focusDepth?: number };
 
 export type SidebarTab = 'layers' | 'inspector' | 'add';
 
@@ -74,7 +74,7 @@ type Crumb = { label: string; target: string; selected?: string; node?: string }
  * its own: the router is not ready for one while the page mounts, and going up rewrites the
  * address instead.
  */
-export function setBlocksFocusContext(form: DocumentFormContext) {
+export function setFocusContext(form: DocumentFormContext) {
   const initial = page.url.searchParams.get(FOCUS_PARAM);
   let fromUrl = $state<string | null>(initial);
 
@@ -129,7 +129,7 @@ export function setBlocksFocusContext(form: DocumentFormContext) {
   }
 
   const path = $derived.by(() => {
-    const target = (page.state as PageState).blocksFocus ?? fromUrl;
+    const target = (page.state as PageState).focus ?? fromUrl;
     return target !== null && isTarget(target) ? target : null;
   });
   /** Narrowed by the address, the block is selected and its fields show. */
@@ -146,7 +146,7 @@ export function setBlocksFocusContext(form: DocumentFormContext) {
   /** The folded rows, by block id: a fold stays on its block when the block moves. */
   const collapsed = new SvelteSet<string>();
   /** The entries focus pushed, up to the one on screen. */
-  const depth = $derived((page.state as PageState).blocksFocusDepth ?? 0);
+  const depth = $derived((page.state as PageState).focusDepth ?? 0);
 
   $effect(() => {
     if (path !== null) return;
@@ -193,7 +193,7 @@ export function setBlocksFocusContext(form: DocumentFormContext) {
     } else {
       selection = selected ? [selected] : [];
     }
-    const state: PageState = { blocksFocus: target, blocksFocusDepth: depth + 1 };
+    const state: PageState = { focus: target, focusDepth: depth + 1 };
     pushState(urlWith(target), state as App.PageState);
   }
 
@@ -224,7 +224,7 @@ export function setBlocksFocusContext(form: DocumentFormContext) {
     } else if (narrowed) {
       const target = narrowed.kind === 'block' ? narrowed.list : '';
       fromUrl = target;
-      replaceState(urlWith(target), { blocksFocus: target } as App.PageState);
+      replaceState(urlWith(target), { focus: target } as App.PageState);
     } else {
       close();
     }
@@ -634,14 +634,14 @@ export function setBlocksFocusContext(form: DocumentFormContext) {
   return setContext(KEY, store);
 }
 
-type BlocksFocus = ReturnType<typeof setBlocksFocusContext>;
+type Focus = ReturnType<typeof setFocusContext>;
 
 /**
  * The focus on screen. Given a form, only that form's focus: nothing for a form that made none,
  * a nested create or the form of a rich-text fields node. The field components pass their form;
  * the overlay's own components, mounted under the focus that made them, pass none.
  */
-export const getBlocksFocusContext = (form?: DocumentFormContext) => {
-  const focus = getContext<BlocksFocus | undefined>(KEY);
+export const getFocusContext = (form?: DocumentFormContext) => {
+  const focus = getContext<Focus | undefined>(KEY);
   return !form || focus?.form === form ? focus : undefined;
 };

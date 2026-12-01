@@ -6,13 +6,13 @@
   import Focus from '@lucide/svelte/icons/focus';
   import Plus from '@lucide/svelte/icons/plus';
   import ToyBrick from '@lucide/svelte/icons/toy-brick';
-  import { getBlocksFocusContext } from './focus.svelte.js';
+  import { getFocusContext } from './focus.svelte.js';
   import { withoutSlots } from './tree.js';
 
   type Props = { form: DocumentFormContext };
   const { form }: Props = $props();
 
-  const focus = getBlocksFocusContext()!;
+  const focus = getFocusContext()!;
   const node = $derived(focus.currentNode);
 
   /**
@@ -87,7 +87,7 @@
 {/if}
 
 <style lang="postcss">
-  @import '../../../../panel/style/mixins/index.css';
+  @import '../../../style/mixins/index.css';
 
   /* The head stays on top of the fields, on the page's own fill. */
   .rz-inspector__header {

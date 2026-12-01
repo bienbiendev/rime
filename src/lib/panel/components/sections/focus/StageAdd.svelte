@@ -3,12 +3,12 @@
   import { Button } from '#lib/panel/components/ui/button/index.js';
   import Kbd from '#lib/panel/components/ui/kbd/Kbd.svelte';
   import Plus from '@lucide/svelte/icons/plus';
-  import { getBlocksFocusContext } from './focus.svelte.js';
+  import { getFocusContext } from './focus.svelte.js';
 
   type Props = { list: string };
   const { list }: Props = $props();
 
-  const focus = getBlocksFocusContext()!;
+  const focus = getFocusContext()!;
 
   /** "Add a block or type $1", cut around the key. */
   const KEY = '\u0000';

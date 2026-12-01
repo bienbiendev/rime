@@ -3,7 +3,7 @@
   import { getFieldAtPath } from '#lib/core/fields/util.js';
   import { t__ } from '#lib/core/i18n/index.js';
   import { VERSIONS_STATUS } from '#lib/core/prototype/shared/versions/constant.js';
-  import { getBlocksFocusContext } from '#lib/fields/blocks/component/focus/focus.svelte.js';
+  import { getFocusContext } from '#lib/panel/components/sections/focus/focus.svelte.js';
   import { titleOrUntitled } from '#lib/panel/util/title.js';
   import { getConfigContext } from '#lib/panel/context/config.svelte.js';
   import type { DocumentFormContext } from '#lib/panel/context/documentForm.svelte.js';
@@ -38,7 +38,7 @@
   const { raw } = getConfigContext();
   /** This document's focus mode: none in a nested create. */
   // svelte-ignore state_referenced_locally
-  const focus = getBlocksFocusContext(form);
+  const focus = getFocusContext(form);
 
   /**
    * A word on the auto-save, beside the buttons: a spinner while one is on its way, the reason

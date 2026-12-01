@@ -4,6 +4,7 @@
   import type { BlocksFieldBlock } from '#lib/fields/types.js';
   import { fieldset } from '#lib/panel/components/fields/fieldset.svelte.js';
   import { Field } from '#lib/panel/components/fields/index.js';
+  import { getFocusContext } from '#lib/panel/components/sections/focus/focus.svelte.js';
   import Button from '#lib/panel/components/ui/button/button.svelte';
   import { useSortable } from '#lib/panel/util/Sortable.js';
   import { normalizeFieldPath } from '#lib/util/string.js';
@@ -13,14 +14,13 @@
   import AddBlockButton from './AddBlockButton.svelte';
   import { isRememberedOpen, rememberOpen } from '../../repeatable.js';
   import Block from './Block.svelte';
-  import { getBlocksFocusContext } from './focus/focus.svelte.js';
   import type { BlocksProps } from './props.js';
 
   const { path, config, form }: BlocksProps = $props();
 
   /** The document's focus mode, absent in a nested form. */
   // svelte-ignore state_referenced_locally
-  const focus = getBlocksFocusContext(form);
+  const focus = getFocusContext(form);
   const list = $derived(normalizeFieldPath(path));
   /**
    * Where focus opens: a list a block shows on the stage on that block, `sections.1.items` on

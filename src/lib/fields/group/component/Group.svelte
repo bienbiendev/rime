@@ -2,11 +2,11 @@
   import { FormFieldBuilder } from '#lib/core/fields/builders/index.js';
   import { isFormField } from '#lib/core/fields/util.js';
   import type { GenericDoc } from '#lib/core/prototype/types.js';
-  import { getBlocksFocusContext } from '#lib/fields/blocks/component/focus/focus.svelte.js';
   import type { GroupFieldBuilder } from '#lib/fields/group/index.js';
   import FieldsPreview from '#lib/panel/components/fields/FieldsPreview.svelte';
   import FieldsPreviewTrigger from '#lib/panel/components/fields/FieldsPreviewTrigger.svelte';
   import RenderFields from '#lib/panel/components/fields/RenderFields.svelte';
+  import { getFocusContext } from '#lib/panel/components/sections/focus/focus.svelte.js';
   import type { DocumentFormContext } from '#lib/panel/context/documentForm.svelte.js';
   import { getUserContext } from '#lib/panel/context/user.svelte.js';
   import { readStored, writeStored } from '#lib/panel/util/storage.js';
@@ -24,7 +24,7 @@
 
   /** The document's focus mode: none in live edit, a nested create or a rich-text fields node. */
   // svelte-ignore state_referenced_locally
-  const focus = getBlocksFocusContext(form);
+  const focus = getFocusContext(form);
   const nodePath = $derived(normalizeFieldPath(path));
   /**
    * A group with a render placed in the document or in a tab, in the document's own form: a card

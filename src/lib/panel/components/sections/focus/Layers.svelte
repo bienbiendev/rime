@@ -3,13 +3,13 @@
   import { Button } from '#lib/panel/components/ui/button/index.js';
   import type { DocumentFormContext } from '#lib/panel/context/documentForm.svelte.js';
   import LayoutList from '@lucide/svelte/icons/layout-list';
-  import { getBlocksFocusContext } from './focus.svelte.js';
+  import { getFocusContext } from './focus.svelte.js';
   import LayersList from './LayersList.svelte';
   import LayersRow from './LayersRow.svelte';
 
   type Props = { form: DocumentFormContext };
   const { form }: Props = $props();
-  const focus = getBlocksFocusContext()!;
+  const focus = getFocusContext()!;
   /** Folding means something once a block holds a list of its own. */
   const nested = $derived(focus.allNodes().some((node) => node.slots.length > 0));
 </script>
@@ -60,7 +60,7 @@
 </div>
 
 <style lang="postcss">
-  @import '../../../../panel/style/mixins/index.css';
+  @import '../../../style/mixins/index.css';
 
   .rz-layers__header {
     display: flex;

@@ -6,13 +6,13 @@
   import { capitalize } from '#lib/util/string.js';
   import Search from '@lucide/svelte/icons/search';
   import { computeCommandScore } from 'bits-ui';
-  import BlockTile from '../picker/BlockTile.svelte';
-  import { getBlocksFocusContext } from './focus.svelte.js';
+  import BlockTile from '#lib/fields/blocks/component/picker/BlockTile.svelte';
+  import { getFocusContext } from './focus.svelte.js';
 
   type Props = { form: DocumentFormContext };
   const { form }: Props = $props();
 
-  const focus = getBlocksFocusContext()!;
+  const focus = getFocusContext()!;
   /** The block types of the list the next insert goes to. */
   const list = $derived(focus.insertList() ?? '');
   const types = $derived(list ? (form.blocks.builder(list)?.get.blocks ?? []) : []);
@@ -37,7 +37,7 @@
    * and the clone is dropped once the list it landed in has inserted the block.
    */
   const { sortable } = useSortable({
-    group: { name: 'rz-blocks-layers', pull: 'clone', put: false },
+    group: { name: 'rz-focus-layers', pull: 'clone', put: false },
     sort: false,
     animation: 150,
     onEnd: (event) => event.clone?.remove()

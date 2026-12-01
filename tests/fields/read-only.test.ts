@@ -98,9 +98,9 @@ test('Should turn the focus panel to Layers when the selection empties', async (
   await loginAs(page, EDITOR_EMAIL, PASSWORD);
   await page.goto(`${documentUrl}?focus=sections`);
 
-  const panel = page.locator('.rz-blocks-focus__panel');
+  const panel = page.locator('.rz-focus__panel');
   const note = page.locator(
-    '.rz-blocks-focus__renders > .rz-renders > .rz-renders__item[data-type="note"]'
+    '.rz-focus__renders > .rz-renders > .rz-renders__item[data-type="note"]'
   );
   await note.first().click();
   await expect(panel.getByRole('tab', { name: 'Inspector' })).toHaveAttribute(

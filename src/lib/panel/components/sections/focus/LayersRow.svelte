@@ -6,14 +6,14 @@
   import GripVertical from '@lucide/svelte/icons/grip-vertical';
   import Pencil from '@lucide/svelte/icons/pencil';
   import ToyBrick from '@lucide/svelte/icons/toy-brick';
-  import { getBlocksFocusContext } from './focus.svelte.js';
+  import { getFocusContext } from './focus.svelte.js';
   import LayersList from './LayersList.svelte';
   import type { FocusNode } from './tree.js';
 
   type Props = { form: DocumentFormContext; node: FocusNode };
   const { form, node }: Props = $props();
 
-  const focus = getBlocksFocusContext()!;
+  const focus = getFocusContext()!;
   const Icon = $derived(node.icon ?? ToyBrick);
   const folded = $derived(focus.isCollapsed(node));
 
@@ -105,7 +105,7 @@
 </li>
 
 <style lang="postcss">
-  @import '../../../../panel/style/mixins/index.css';
+  @import '../../../style/mixins/index.css';
 
   /*
    * A row at depth 1, 2, … starts one icon further in. Left of its icon, in that order: the grip,

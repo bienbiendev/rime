@@ -3,14 +3,14 @@
   import type { DocumentFormContext } from '#lib/panel/context/documentForm.svelte.js';
   import { useSortable } from '#lib/panel/util/Sortable.js';
   import type Sortable from 'sortablejs';
-  import { getBlocksFocusContext } from './focus.svelte.js';
+  import { getFocusContext } from './focus.svelte.js';
   import LayersRow from './LayersRow.svelte';
 
   /** `label` names the list above it, for a block that holds several. */
   type Props = { form: DocumentFormContext; list: string; depth: number; label?: string };
   const { form, list, depth, label }: Props = $props();
 
-  const focus = getBlocksFocusContext()!;
+  const focus = getFocusContext()!;
   const nodes = $derived(focus.nodesOf(list, depth));
 
   /**
@@ -20,7 +20,7 @@
    */
   const { sortable } = useSortable({
     group: {
-      name: 'rz-blocks-layers',
+      name: 'rz-focus-layers',
       pull: true,
       put: (to, _from, dragged) =>
         form.blocks.accepts(to.el.dataset.list ?? '', (dragged as HTMLElement).dataset.type ?? '')

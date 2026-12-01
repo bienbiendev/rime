@@ -13,8 +13,8 @@
   import { isLockHeldByOther } from '#lib/core/prototype/shared/metas/lock.js';
   import type { GenericDoc } from '#lib/core/prototype/types.js';
   import { apiUrl } from '#lib/core/routes/util.js';
-  import BlocksFocus from '#lib/fields/blocks/component/focus/BlocksFocus.svelte';
-  import { setBlocksFocusContext } from '#lib/fields/blocks/component/focus/focus.svelte.js';
+  import Focus from '#lib/panel/components/sections/focus/Focus.svelte';
+  import { setFocusContext } from '#lib/panel/components/sections/focus/focus.svelte.js';
   import * as Dialog from '#lib/panel/components/ui/dialog/index.js';
   import { useCommands } from '#lib/panel/context/commands.svelte.js';
   import { getConfigContext } from '#lib/panel/context/config.svelte.js';
@@ -153,9 +153,9 @@
     beforeRedirect: beforeRedirect
   });
 
-  /** The blocks focus mode, on the document itself: a nested create has none. */
+  /** The focus mode, on the document itself: a nested create has none. */
   // svelte-ignore state_referenced_locally
-  const focus = nestedLevel === 0 ? setBlocksFocusContext(form) : null;
+  const focus = nestedLevel === 0 ? setFocusContext(form) : null;
 
   /**
    * Somebody else has this document open, recently enough to still mean it.
@@ -367,7 +367,7 @@
       <UploadHeader accept={config.upload.accept} create={operation === 'create'} {form} />
     {/if}
     {#if focus && focus.path !== null}
-      <BlocksFocus {form} />
+      <Focus {form} />
     {:else}
       <RenderFields fields={config.fields} {form} />
     {/if}

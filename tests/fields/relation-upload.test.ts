@@ -80,7 +80,7 @@ const card = (page: Page, id: string) =>
 /** Adds a block type through ⌘K: the line of the Add group whose label is exactly `label`. */
 async function add(page: Page, label: string) {
   // Focus mode offers its Add lines once it is on screen
-  await expect(page.locator('.rz-blocks-focus')).toBeVisible();
+  await expect(page.locator('.rz-focus')).toBeVisible();
   await page.keyboard.press('Control+k');
   await expect(dialog(page)).toBeVisible();
   await dialog(page)
@@ -96,7 +96,7 @@ async function add(page: Page, label: string) {
 
 /** Clicks the focus mode's own save button. */
 async function save(page: Page) {
-  await page.locator('.rz-blocks-focus button[type="submit"]').first().click();
+  await page.locator('.rz-focus button[type="submit"]').first().click();
 }
 
 /** The read of a field's saved picks: `?where[id][in_array]=…`. */
@@ -504,7 +504,7 @@ test('One: in the inspector, a click picks and closes, another replaces it', asy
   await page.goto(`${panelUrl('pages', docId)}?focus=sections`);
 
   await add(page, 'Image');
-  const panel = page.locator('.rz-blocks-focus__panel');
+  const panel = page.locator('.rz-focus__panel');
   await panel.getByRole('tab', { name: 'Inspector' }).click();
   const select = panel.getByRole('button', { name: 'Choose from the library' });
 
@@ -572,7 +572,7 @@ test('Inline, many: the render picks several, the inspector lists the same', asy
   await expect(dialog(page)).toHaveCount(0);
 
   await expect(block.locator('.site-gallery img')).toHaveCount(2);
-  const panel = page.locator('.rz-blocks-focus__panel');
+  const panel = page.locator('.rz-focus__panel');
   await panel.getByRole('tab', { name: 'Inspector' }).click();
   await expect(panel.locator('.rz-relation-upload__list .rz-relation-upload__thumb')).toHaveCount(
     2
@@ -595,7 +595,7 @@ test('Inline, many: the picks the render makes show in an inspector already open
   await page.goto(`${panelUrl('pages', docId)}?focus=sections`);
 
   await add(page, 'Gallery');
-  const panel = page.locator('.rz-blocks-focus__panel');
+  const panel = page.locator('.rz-focus__panel');
   await panel.getByRole('tab', { name: 'Inspector' }).click();
   const thumbs = panel.locator('.rz-relation-upload__list .rz-relation-upload__thumb');
   await expect(thumbs).toHaveCount(0);
