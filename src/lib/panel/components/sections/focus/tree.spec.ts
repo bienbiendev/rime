@@ -13,6 +13,7 @@ import {
   listSlot,
   listsOf,
   slotsOf,
+  unusedRenders,
   withoutSlots,
   type NodeSlot,
   type Shows,
@@ -545,5 +546,51 @@ describe('blockNode, holding a group with a render', () => {
 
     expect(node.slots).toEqual([]);
     expect(findHolder(page, 'layout.sections.0.source')).toBeNull();
+  });
+});
+
+describe('unusedRenders', () => {
+  /** A group with a render, named `name`. */
+  const drawn = (name: string) => group(name).fields(text('title')).render(Render);
+
+  it('answers a render in a block, the block type named', () => {
+    expect(unusedRenders(pageFields)).toEqual(['layout.sections.quote.source']);
+  });
+
+  it('answers a render in a group, with a render or without one', () => {
+    const fields = [
+      group('banner').fields(drawn('credit')).render(Render),
+      group('meta').fields(drawn('card'))
+    ];
+
+    expect(unusedRenders(fields)).toEqual(['banner.credit', 'meta.card']);
+  });
+
+  it('answers a render in a tree item, which adds nothing to the path', () => {
+    expect(unusedRenders([tree('links').fields(text('label'), drawn('badge'))])).toEqual([
+      'links.badge'
+    ]);
+  });
+
+  it('answers a render in a tab of a block', () => {
+    const shelf = block('shelf').fields(tabs(tab('more').fields(drawn('aside'))));
+
+    expect(unusedRenders([blocks('plain', [shelf])])).toEqual(['plain.shelf.more.aside']);
+  });
+
+  it('answers no group of the first level: in the document or in its tabs, with a condition', () => {
+    const fields = [
+      drawn('hero'),
+      tabs(tab('layout').fields(drawn('banner'), tabs(tab('inner').fields(drawn('footer'))))),
+      drawn('later').condition(() => false)
+    ];
+
+    expect(unusedRenders(fields)).toEqual([]);
+  });
+
+  it('answers nothing for a group without a render', () => {
+    const quoted = block('quote').fields(group('source').fields(text('author')));
+
+    expect(unusedRenders([blocks('plain', [quoted])])).toEqual([]);
   });
 });

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { FormFieldBuilder } from '#lib/core/fields/builders/index.js';
   import { isFormField } from '#lib/core/fields/util.js';
+  import { t__ } from '#lib/core/i18n/index.js';
   import type { GenericDoc } from '#lib/core/prototype/types.js';
   import type { GroupFieldBuilder } from '#lib/fields/group/index.js';
   import FieldsPreview from '#lib/panel/components/fields/FieldsPreview.svelte';
@@ -13,7 +14,6 @@
   import { normalizeFieldPath } from '#lib/util/string.js';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import Maximize2 from '@lucide/svelte/icons/maximize-2';
-  import { untrack } from 'svelte';
 
   type Props = {
     path: string;
@@ -63,19 +63,8 @@
       )
   );
 
-  // A render placed too deep is not used: said once per mount. Live edit and a nested create have
-  // no focus, and a group placed in the document or a tab is a node, hidden by its condition or
-  // not: neither says anything.
-  // group('footer').fields(group('address').fields(…).render(AddressRender)).render(FooterRender)
-  $effect(() => {
-    untrack(() => {
-      if (focus && config.get.render && !focus.nodeAt(nodePath)) {
-        console.warn(
-          `group at ${nodePath}: render() is not used. Focus mode draws a group placed in the document or in a tab.`
-        );
-      }
-    });
-  });
+  /** What the card's head does, said on hover and to a screen reader after the group's name. */
+  const openEditor = t__('fields.open_editor');
 
   const user = getUserContext();
 
@@ -108,6 +97,8 @@
       type="button"
       class:rz-group-field__trigger--live={form.isLive}
       class="rz-group-field__trigger"
+      title={openEditor}
+      aria-label="{config.get.label}, {openEditor}"
       data-focus-open={nodePath}
     >
       <span class="rz-group-field__title">{config.get.label}</span>

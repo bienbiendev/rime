@@ -1,3 +1,4 @@
+import type { FieldBuilder } from '#lib/core/fields/builders/index.js';
 import { initialValues } from '#lib/core/fields/initial.js';
 import {
   blockPath,
@@ -19,6 +20,7 @@ import {
   groupNode,
   listSlot,
   slotsOf,
+  unusedRenders,
   type BlockNode,
   type FocusNode,
   type FocusSlot,
@@ -54,6 +56,27 @@ export type SidebarTab = 'layers' | 'inspector' | 'add';
  */
 type Crumb = { label: string; target: string; selected?: string; node?: string };
 
+/** The configs whose unused renders the console named already, while the page lives. */
+const warned = new WeakSet<FieldBuilder[]>();
+
+/**
+ * Says in the console which group renders the config places too deep to be used, once per config:
+ * the same document type opened twice says it once.
+ *
+ * ```
+ * group at plain.quote.source: render() is not used. Focus mode draws a group placed in …
+ * ```
+ */
+function warnUnusedRenders(fields: FieldBuilder[]) {
+  if (warned.has(fields)) return;
+  warned.add(fields);
+  for (const path of unusedRenders(fields)) {
+    console.warn(
+      `group at ${path}: render() is not used. Focus mode draws a group placed in the document or in a tab.`
+    );
+  }
+}
+
 /**
  * The focus mode of a document: what it is open on, which nodes are selected, which rows are
  * folded. The document form is the only state it writes to; a page reload with `?focus=` in the
@@ -85,6 +108,9 @@ export function setFocusContext(form: DocumentFormContext) {
 
   /** The config, the document as it is now, and the fields the form shows: what the tree reads. */
   const source = (): Source => ({ fields: form.config.fields, doc: form.values, shows });
+
+  // In the browser, once the document mounts: the renders its config places too deep.
+  $effect(() => warnUnusedRenders(form.config.fields));
 
   /** One list's blocks as nodes, each with the lists it holds. `depth` is the layers' indent. */
   function nodesOf(list: string, depth = 0): BlockNode[] {

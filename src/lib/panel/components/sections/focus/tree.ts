@@ -340,3 +340,33 @@ export function holdsBlocks(fields: FieldBuilder[], value: Dic): boolean {
   }
   return false;
 }
+
+/** A branch's segment in a config path: `#:quote` -> `quote`, a tree item's `#` -> nothing. */
+const configSegment = (segment: string) => segment.replace(/^#:?/, '');
+
+/**
+ * The config path of each group whose render is not used: a group placed below the first level,
+ * which is the document's fields and the fields of its tabs. The walk takes every branch: tabs,
+ * groups, the types of a blocks field, named in the path, and the items of a tree.
+ *
+ * ```ts
+ * // group('banner').fields(group('credit').fields(…).render(Credit)).render(Banner)
+ * // blocks('plain', [block('quote').fields(group('source').fields(…).render(Source))])
+ * unusedRenders(fields) // ['banner.credit', 'plain.quote.source']
+ * ```
+ */
+export function unusedRenders(fields: FieldBuilder[]): string[] {
+  const paths: string[] = [];
+  /** `top` while the walk is on the first level: it stays there through tabs only. */
+  const visit = (list: FieldBuilder[], path: string, top: boolean) => {
+    for (const field of list) {
+      const own = join(path, field.name);
+      if (!top && isGroup(field) && field.get.render) paths.push(own);
+      for (const node of field.use.nodes()) {
+        visit(node.fields, join(own, configSegment(node.segment)), top && isTabs(field));
+      }
+    }
+  };
+  visit(fields, '', true);
+  return paths;
+}

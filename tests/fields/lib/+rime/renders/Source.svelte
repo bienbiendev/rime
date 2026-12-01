@@ -4,5 +4,5 @@
   const { group }: GroupRenderProps = $props();
 </script>
 
-<!-- Never drawn: the group it renders sits in a block, too deep for focus mode. -->
+<!-- Never drawn: the groups it renders sit in a block or in a group, too deep for focus mode. -->
 <cite class="site-source">{group.author}</cite>

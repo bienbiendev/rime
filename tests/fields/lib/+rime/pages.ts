@@ -96,12 +96,14 @@ const blockCallToAction = block('call_to_action').fields(
 // A group in the document with a render: a piece of the document's stage in focus mode, and a
 // card in the form that opens it. Its render edits the heading in place and places the tiles;
 // `wide` is in the inspector. Hidden on the homepage, as the slug is. The heading has a default,
-// so a page created without it is valid.
+// so a page created without it is valid. Its `credit` group has a render too deep to be used, and
+// the console says so.
 const groupBanner = group('banner')
   .fields(
     text('heading').required().defaultValue('Welcome'),
     toggle('wide'),
-    blocks('tiles', [blockNote])
+    blocks('tiles', [blockNote]),
+    group('credit').fields(text('name')).render(Source)
   )
   .render(Banner)
   .condition((_, siblings) => siblings.isHome !== true);

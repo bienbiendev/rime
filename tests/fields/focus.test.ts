@@ -1344,53 +1344,56 @@ test('A required field of the banner left empty marks its card invalid', async (
   await expect(bannerCard(page)).toHaveClass(/rz-group-field__wrapper--invalid/);
 });
 
-test('A render on a group inside a block is not used, and says so; the banner hidden by its condition says nothing', async ({
+test('A render on a group inside a block or a group is not used, and the console says so once for each', async ({
   page,
   request
 }) => {
-  const warnings: string[] = [];
-  page.on('console', (message) => {
-    if (message.type() === 'warning') warnings.push(message.text());
-  });
   const notUsed = (path: string) =>
     `group at ${path}: render() is not used. Focus mode draws a group placed in the document or in a tab.`;
 
-  // A homepage hides the banner, as it hides the slug.
+  // A homepage hides the banner, as it hides the slug. Two quotes: two sources in the form, one
+  // place in the config.
+  const quote = { type: 'quote', text: 'Hello', source: { author: 'Ann' } };
   const response = await request.post(`${API_BASE_URL}/pages`, {
     headers: await signInSuperAdmin(request),
-    data: {
-      title: 'Home with a quote',
-      isHome: true,
-      plain: [{ type: 'quote', text: 'Hello', source: { author: 'Ann' } }]
-    }
+    data: { title: 'Home with quotes', isHome: true, plain: [quote, { ...quote, text: 'Again' }] }
   });
   expect(response.status()).toBe(200);
   const docId = (await response.json()).doc.id as string;
   await loginAs(page, ADMIN_EMAIL, PASSWORD);
 
-  // The banner's card is in the form, hidden.
-  await page.goto(panelUrl('pages', docId));
+  // Every warning of the one page load below.
+  const warnings: string[] = [];
+  page.on('console', (message) => {
+    if (message.type() === 'warning') warnings.push(message.text());
+  });
+  await page.goto(`${panelUrl('pages', docId)}?focus=plain`);
+
+  // The banner's card is in the form under the overlay, hidden.
+  const focus = page.locator('.rz-focus');
+  await expect(focus).toBeVisible();
   await expect(page.locator('[data-focus-open="banner"]')).toBeHidden();
 
   // The quote's source unfolds in the inspector, as a group of the form; it is no row.
-  await page.goto(`${panelUrl('pages', docId)}?focus=plain`);
-  const focus = page.locator('.rz-focus');
-  await focus.locator('.rz-focus__renders > .rz-renders > .rz-renders__item').click();
+  await focus.locator('.rz-focus__renders > .rz-renders > .rz-renders__item').first().click();
   const source = focus
     .locator('.rz-focus__panel .rz-group-field__trigger')
     .filter({ hasText: 'Source' });
   await expect(source).toHaveAttribute('aria-expanded', 'false');
-  await expect(rows(page)).toHaveCount(1);
+  await expect(rows(page)).toHaveCount(2);
   await source.click();
   await expect(focus.locator('input[name="plain.0.source.author"]')).toHaveValue('Ann');
   await expect(focus.locator('.site-source')).toHaveCount(0);
 
+  // One warning per place in the config, the block type named: not one per quote, nor per
+  // inspector. The banner, a group of the document, says nothing.
   await expect
-    .poll(() => warnings.filter((text) => text === notUsed('plain.0.source')))
+    .poll(() => warnings.filter((text) => text === notUsed('plain.quote.source')))
     .toHaveLength(1);
-  expect(
-    warnings.filter((text) => text.includes('render() is not used') && text.includes('banner'))
-  ).toEqual([]);
+  await expect
+    .poll(() => warnings.filter((text) => text === notUsed('banner.credit')))
+    .toHaveLength(1);
+  expect(warnings.filter((text) => text.includes('render() is not used'))).toHaveLength(2);
 });
 
 test('The list in the document adds, duplicates, moves and deletes its blocks', async ({
