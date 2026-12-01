@@ -27,7 +27,8 @@
 
   const filtersOn = $derived(collection.statusFilter !== 'all' || collection.kindFilter !== 'all');
 
-  // The last cell says files dropped on the page upload; a search hides it.
+  // The last cell, or a strip under the folders when there are no files, says files dropped on
+  // the page upload; a search hides it.
   const dropHint = $derived(collection.isUpload && collection.canCreate && !collection.isFiltered);
 
   // An item is dragged onto a folder only when there is one to drop it on.
@@ -41,7 +42,7 @@
   <div class="rz-page-collection__grid">
     <Folders {collection} />
 
-    {#if collection.shown.length || (dropHint && !filtersOn)}
+    {#if collection.shown.length}
       <div class="rz-page-collection__grid-inner">
         {#each collection.shown as doc (doc.id)}
           <GridItem
@@ -59,6 +60,9 @@
       </div>
     {:else if filtersOn}
       <Empty config={collection.config} />
+    {:else if dropHint}
+      <!-- Folders and no files: the hint spans the width instead of standing as a lone tile. -->
+      <DropHint shape="row" />
     {/if}
 
     <!-- A right click on the empty space around the items offers a new folder, when the page
