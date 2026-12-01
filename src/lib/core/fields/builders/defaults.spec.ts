@@ -274,6 +274,19 @@ describe('link', () => {
     expect(saved.value).toBe(null);
     expect(url.use.validate(saved, ctx)).toBe(true);
   });
+
+  it('holds an emptied link with a null value before validate, then runs the hooks of the config', async () => {
+    const emptied = { type: 'url', value: '', target: '_self' };
+    expect(await link('url').use.beforeValidate(emptied, ctx)).toEqual({ ...emptied, value: null });
+    expect(await link('url').use.beforeValidate(null, ctx)).toBe(null);
+
+    const blank = link('url').beforeValidate((value) => ({ ...value, target: '_blank' }));
+    expect(await blank.use.beforeValidate(emptied, ctx)).toEqual({
+      type: 'url',
+      value: null,
+      target: '_blank'
+    });
+  });
 });
 
 describe('relation', () => {

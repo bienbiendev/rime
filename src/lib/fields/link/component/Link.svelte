@@ -61,7 +61,6 @@
   let isPrimitiveType = $derived(primitiveTypes.includes(linkType));
   let Icon = $derived(icons[linkType] || FileText);
   let placeholder = $derived(placeholders[linkType] || '');
-  let ressourceId = $derived(!primitiveTypes.includes(initialLinkType) ? initialLinkValue : '');
   const hasTarget = $derived(!['anchor', 'email', 'tel'].includes(linkType));
 
   let isLinkValueError = $state(false);
@@ -74,28 +73,23 @@
   };
 
   /**
-   * A new type starts empty: the value and the picked document are cleared, and so is an error
-   * that is not `required`.
+   * A new type starts empty: the value, a picked document's id included, is cleared, and so is an
+   * error that is not `required`.
    */
   const onTypeChange = (type: string | undefined) => {
     linkType = (type || 'url') as LinkType;
     linkValue = '';
-    ressourceId = '';
     setValue();
     if (!form.errors.hasRequired(path || config.name)) {
       form.errors.delete(path || config.name);
     }
   };
 
-  // For ressource links, whenever the ressourceId change, update the field value
-  $effect(() => {
-    if (!isPrimitiveType) {
-      if ((field.value && ressourceId !== field.value.value) || (!field.value && ressourceId)) {
-        linkValue = ressourceId;
-        setValue();
-      }
-    }
-  });
+  /** The picked document's id is the link's value; `null` empties it. */
+  const onPick = (id: string | null) => {
+    linkValue = id || '';
+    setValue();
+  };
 
   /** Whether the link opens in a new tab. */
   const onTargetChange = (value: boolean) => {
@@ -177,7 +171,8 @@
         <RessourceInput
           error={isLinkValueError}
           type={linkType as PrototypeSlug}
-          bind:ressourceId
+          ressourceId={linkValue}
+          {onPick}
           readOnly={form.readOnly}
         />
       {/key}

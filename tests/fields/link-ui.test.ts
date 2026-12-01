@@ -1,5 +1,5 @@
 import test, { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
-import { API_BASE_URL, loginAs, panelUrl, signIn } from '../util.js';
+import { API_BASE_URL, loginAs, panelPath, panelUrl, panelUrlRe, signIn } from '../util.js';
 
 const PASSWORD = process.env.TESTS_ADMIN_PASSWORD || 'a&1Aa&1A';
 const ADMIN_EMAIL = process.env.TESTS_ADMIN_EMAIL || 'admin@email.com';
@@ -183,4 +183,51 @@ test('A link search matches the document titles, not their ids', async ({ page, 
   await search.fill('');
   await search.pressSequentially(pageId.slice(0, 4), { delay: 30 });
   await expect(page.locator(`[role="option"][data-value="${pageId}"]`)).toHaveCount(0);
+});
+
+/** A tree item whose link names the `pages` collection and no page, as the server stores it. */
+const emptyPageLink = {
+  label: 'Item',
+  url: { type: 'pages', value: null, target: '_self' },
+  _children: []
+};
+
+test('An empty link to a page leaves nothing to save', async ({ page, request }) => {
+  const id = await createPage(request, 'Link empty stored', [emptyPageLink]);
+  const fieldset = await openLink(page, id);
+
+  // The link is on screen, with its search, before Save is read
+  await expect(fieldset.locator('.rz-ressource-input input')).toBeVisible();
+  await expect(page.locator(SAVE)).toBeDisabled();
+});
+
+test('A link saved with no page leaves nothing to save, and the page can be left', async ({
+  page,
+  request
+}) => {
+  const id = await createPage(request, 'Link empty saved', [{ label: 'Item', _children: [] }]);
+  const fieldset = await openLink(page, id);
+
+  await pickType(page, fieldset, 'Pages');
+  await page.locator(SAVE).click();
+  await expect.poll(() => savedLink(request, id)).toEqual({ type: 'pages', value: null });
+  await expect(page.locator(SAVE)).toBeDisabled();
+
+  // A form with a change holds the navigation on its dialog, at the document's address
+  await page.locator(`.rz-nav a[href="${panelPath('pages')}"]`).click();
+  await expect(page).not.toHaveURL(panelUrlRe('pages'));
+});
+
+test('An empty link ticked then unticked for a new tab leaves nothing to save', async ({
+  page,
+  request
+}) => {
+  const id = await createPage(request, 'Link empty target', [emptyPageLink]);
+  const fieldset = await openLink(page, id);
+  const newTab = fieldset.getByRole('checkbox');
+
+  await newTab.click();
+  await expect(page.locator(SAVE)).toBeEnabled();
+  await newTab.click();
+  await expect(page.locator(SAVE)).toBeDisabled();
 });

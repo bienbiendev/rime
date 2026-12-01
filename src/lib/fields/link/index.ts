@@ -14,6 +14,18 @@ import { populateRessourceURL } from '$rime/modules:fields/link';
 const isEmptyLink = (link: unknown) =>
   !link || (typeof link === 'object' && 'value' in link && !link.value);
 
+/**
+ * An empty value is `null` in the panel's form, as `sanitize` stores it.
+ *
+ * ```ts
+ * // { type: 'pages', value: '', target: '_self' } -> { type: 'pages', value: null, target: '_self' }
+ * ```
+ */
+const emptyValueAsNull = (link: unknown) =>
+  link && typeof link === 'object' && 'value' in link
+    ? { ...link, value: link.value || null }
+    : link;
+
 export class LinkFieldBuilder extends FormFieldBuilder<LinkField> {
   constructor(name: string) {
     super(name, 'link');
@@ -23,6 +35,7 @@ export class LinkFieldBuilder extends FormFieldBuilder<LinkField> {
     this.field.layout = 'default';
     this.field.types = ['url'];
     this.field.hooks = {
+      beforeValidate: [emptyValueAsNull],
       beforeSave: [LinkFieldBuilder.sanitize],
       beforeRead: [populateRessourceURL]
     };

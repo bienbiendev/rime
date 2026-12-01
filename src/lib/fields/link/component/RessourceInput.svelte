@@ -17,13 +17,16 @@
   };
 
   type Props = {
-    ressourceId: string | null;
+    /** The picked document's id; empty for no pick. */
+    ressourceId: string;
+    /** Called with the id of a picked document, or `null` when the pick is removed. */
+    onPick: (id: string | null) => void;
     readOnly: boolean;
     type: PrototypeSlug;
     error: boolean;
   };
 
-  let { ressourceId = $bindable(), type: ressourceType, readOnly, error }: Props = $props();
+  let { ressourceId, onPick, type: ressourceType, readOnly, error }: Props = $props();
 
   let search = $state('');
   let inputFocused = $state(false);
@@ -43,13 +46,13 @@
   const collection = $derived(getCollection(ressourceType));
   const isArea = $derived(!collection);
 
-  // An area has one document: it is the pick as soon as it arrives.
+  // An area has one document: it is the pick as soon as it arrives. A read-only form picks nothing.
   const area = useRead<{ doc: GenericDoc }>(() => ({
     url: isArea ? apiUrl(toKebabCase(ressourceType)) : null
   }));
   $effect(() => {
-    if (!ressourceId && area.data) {
-      ressourceId = area.data.doc.id;
+    if (!readOnly && !ressourceId && area.data) {
+      onPick(area.data.doc.id);
     }
   });
 
@@ -89,13 +92,13 @@
   /** Picks a document of the list, and holds it until its read answers. */
   function pick(doc: GenericDoc) {
     known = [doc];
-    ressourceId = doc.id;
+    onPick(doc.id);
     search = '';
   }
 
   /** Empties the pick: the search shows again. */
   function removeRessource() {
-    ressourceId = null;
+    onPick(null);
   }
 </script>
 
