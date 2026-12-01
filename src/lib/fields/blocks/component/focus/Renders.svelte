@@ -31,6 +31,8 @@
       ? focus.nodesOf(list)
       : focus.nodesOf(list).filter((node) => node.index === only)
   );
+  /** A list the stage shows whole, not one a block holds: empty, it says so. */
+  const onStage = $derived(!holder && only === undefined);
 
   /**
    * The `+` at the end of a nested list. An empty list always has it; one with blocks while its
@@ -102,7 +104,7 @@
   }
 </script>
 
-<!-- One list of blocks: a wrapper per block, a message while the open list is empty, the `+`. -->
+<!-- One list of blocks: a wrapper per block, a message while a list on stage is empty, the `+`. -->
 <div
   class="rz-renders {className ?? ''}"
   data-list={list}
@@ -112,7 +114,7 @@
   {#each nodes as node (node.key)}
     <RenderNode {form} {node} {onRemove} />
   {:else}
-    {#if list === focus.path}
+    {#if onStage}
       <p class="rz-renders__empty">{t__('fields.no_blocks_yet')}</p>
     {/if}
   {/each}

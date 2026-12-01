@@ -25,6 +25,7 @@
   import { getLocaleContext } from '#lib/panel/context/locale.svelte.js';
   import { getUserContext } from '#lib/panel/context/user.svelte.js';
   import { getVersionsContext } from '#lib/panel/context/versions.svelte.js';
+  import Maximize2 from '@lucide/svelte/icons/maximize-2';
   import Save from '@lucide/svelte/icons/save';
   import { untrack } from 'svelte';
   import RenderFields from '../../fields/RenderFields.svelte';
@@ -282,7 +283,10 @@
     return () => window.removeEventListener('pagehide', release);
   });
 
-  /** ⌘S from anywhere in the document, a field included. */
+  /**
+   * ⌘S from anywhere in the document, a field included. While focus is closed on a document that
+   * has lists for it, the line that opens it.
+   */
   useCommands(() => [
     {
       id: 'document.save',
@@ -292,7 +296,18 @@
       keys: 'mod+s',
       inField: true,
       run: submit
-    }
+    },
+    ...(focus && focus.path === null && focus.isTarget('')
+      ? [
+          {
+            id: 'document.open_editor',
+            label: t__('fields.open_editor'),
+            group: t__('common.document'),
+            icon: Maximize2,
+            run: () => focus.open('')
+          }
+        ]
+      : [])
   ]);
 
   /**
@@ -343,7 +358,7 @@
     {#if config.type === 'collection' && isUploadConfig(config)}
       <UploadHeader accept={config.upload.accept} create={operation === 'create'} {form} />
     {/if}
-    {#if focus?.path}
+    {#if focus && focus.path !== null}
       <BlocksFocus {form} />
     {:else}
       <RenderFields fields={config.fields} {form} />

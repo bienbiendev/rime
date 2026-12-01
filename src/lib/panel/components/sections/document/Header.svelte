@@ -3,6 +3,7 @@
   import { getFieldAtPath } from '#lib/core/fields/util.js';
   import { t__ } from '#lib/core/i18n/index.js';
   import { VERSIONS_STATUS } from '#lib/core/prototype/shared/versions/constant.js';
+  import { getBlocksFocusContext } from '#lib/fields/blocks/component/focus/focus.svelte.js';
   import { titleOrUntitled } from '#lib/panel/util/title.js';
   import { getConfigContext } from '#lib/panel/context/config.svelte.js';
   import type { DocumentFormContext } from '#lib/panel/context/documentForm.svelte.js';
@@ -10,6 +11,7 @@
   import { errorText } from '#lib/panel/util/error-text.js';
   import { formatWhen, isRelative } from '#lib/panel/util/time.js';
   import { capitalize } from '#lib/util/string.js';
+  import Maximize2 from '@lucide/svelte/icons/maximize-2';
   import X from '@lucide/svelte/icons/x';
   import { Button } from '../../ui/button';
   import LanguageSwitcher from '../../ui/language-switcher/LanguageSwitcher.svelte';
@@ -34,6 +36,9 @@
   const onCloseIsDefined = $derived(!!onClose);
   const locale = getLocaleContext();
   const { raw } = getConfigContext();
+  /** This document's focus mode: none in a nested create. */
+  // svelte-ignore state_referenced_locally
+  const focus = getBlocksFocusContext(form);
 
   /**
    * A word on the auto-save, beside the buttons: a spinner while one is on its way, the reason
@@ -145,6 +150,19 @@
 >
   {#snippet topRight()}
     <div class="rz-document-actions">
+      {#if focus?.isTarget('')}
+        <!-- The document's lists, in focus mode. -->
+        <Button
+          variant="ghost"
+          size="sm"
+          icon={Maximize2}
+          onclick={() => focus.open('')}
+          data-focus-open=""
+        >
+          {t__('fields.open_editor')}
+        </Button>
+      {/if}
+
       {#if showAutoSave}
         <span class="rz-auto-save-state" data-auto-save-state={form.autoSaveState}>
           {#if form.autoSaveState === 'saving'}

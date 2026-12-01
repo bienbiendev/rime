@@ -6,6 +6,7 @@ import {
   type BlockAt
 } from '#lib/panel/context/blocks-ops.js';
 import type { DocumentFormContext } from '#lib/panel/context/documentForm.svelte.js';
+import { titleOrUntitled } from '#lib/panel/util/title.js';
 import { pushState, replaceState } from '$app/navigation';
 import { page } from '$app/state';
 import { getContext, setContext } from 'svelte';
@@ -15,6 +16,7 @@ import {
   findHolder,
   findNode,
   listSlot,
+  slotsOf,
   type BlockNode,
   type FocusNode,
   type FocusSlot,
@@ -25,8 +27,8 @@ import {
 const KEY = 'rime.blocks-focus';
 
 /**
- * The query parameter that names what focus is open on: a list, `?focus=layout.sections`, or one
- * block and what it holds, `?focus=layout.sections.1`.
+ * The query parameter that names what focus is open on: the document, `?focus=`, a list,
+ * `?focus=layout.sections`, or one block and what it holds, `?focus=layout.sections.1`.
  */
 const FOCUS_PARAM = 'focus';
 
@@ -42,12 +44,18 @@ const endsOnIndex = (target: string) => /\.\d+$/.test(target);
 type Crumb = { label: string; list: string; block?: string };
 
 /**
- * The focus mode of one blocks field: which list it is open on, which blocks are selected, which
- * rows are folded. The document form is the only state it writes to; a page reload with
- * `?focus=` in the address reopens it.
+ * The focus mode of a document: what it is open on, which blocks are selected, which rows are
+ * folded. The document form is the only state it writes to; a page reload with `?focus=` in the
+ * address reopens it.
  *
- * The stage shows the open list, or the one block the path ends on and the lists it holds. The
- * selection is a block, or nothing, which is the root node of the layers.
+ * ```
+ * path ''           the document: its lists on the stage
+ * path 'sections'   one list
+ * path 'sections.1' the block there, and the lists it holds
+ * path null         closed
+ * ```
+ *
+ * The selection is a block, or nothing, which is the root node of the layers.
  *
  * A focus opened from the field rides in `page.state`, one history entry per `open`, so Escape
  * and the back button go up the same levels. One opened by the address has no history entry of
@@ -80,11 +88,16 @@ export function setBlocksFocusContext(form: DocumentFormContext) {
   /** The block that has `list` as a slot, or nothing: see `findHolder`. */
   const holderOf = (list: string): FocusNode | null => findHolder(source(), list);
 
+  /** The document's slots: its blocks lists the form shows, through its tabs. */
+  const documentSlots = $derived(slotsOf(form.config.fields, '', shows));
+
   /**
-   * A list the form shows, or one block of such a list: anything else in the address opens
-   * nothing. A list hidden by its condition, or that the user may not read, opens nothing either.
+   * The document when it has a slot, a list the form shows, or one block of such a list:
+   * anything else in the address opens nothing. A list hidden by its condition, or that the user
+   * may not read, opens nothing either.
    */
   function isTarget(target: string) {
+    if (target === '') return documentSlots.length > 0;
     const list = endsOnIndex(target) ? nodeAt(target)?.list : target;
     if (!list) return false;
     const builder = builderOf(list);
@@ -93,10 +106,10 @@ export function setBlocksFocusContext(form: DocumentFormContext) {
 
   const path = $derived.by(() => {
     const target = (page.state as PageState).blocksFocus ?? fromUrl;
-    return target && isTarget(target) ? target : null;
+    return target !== null && isTarget(target) ? target : null;
   });
   /** Narrowed by the address, the block is selected and its fields show. */
-  const narrowedFromUrl = !!initial && isTarget(initial) && !!nodeAt(initial);
+  const narrowedFromUrl = initial !== null && isTarget(initial) && !!nodeAt(initial);
   let selection = $state<string[]>(narrowedFromUrl ? [initial] : []);
   /** The panel's tab: the tree of blocks, the selected block's fields, the types to add. */
   let tab = $state<SidebarTab>(narrowedFromUrl ? 'inspector' : 'layers');
@@ -112,7 +125,7 @@ export function setBlocksFocusContext(form: DocumentFormContext) {
   const depth = $derived((page.state as PageState).blocksFocusDepth ?? 0);
 
   $effect(() => {
-    if (path) return;
+    if (path !== null) return;
     selection = [];
     collapsed.clear();
     // Closed back onto the entry the address opened: the address drops its focus too.
@@ -122,28 +135,32 @@ export function setBlocksFocusContext(form: DocumentFormContext) {
   const locked = $derived(form.isDisabled || form.readOnly);
 
   /** The block the path ends on, the one the stage is narrowed to. */
-  const narrowed = $derived(path ? nodeAt(path) : null);
+  const narrowed = $derived(path === null ? null : nodeAt(path));
 
-  /** The slots on stage: the open list, or the lists of the narrowed block. */
+  /** The slots on stage: the document's, the open list, or the lists of the narrowed block. */
   const stage = $derived.by((): FocusSlot[] => {
-    if (!path) return [];
+    if (path === null) return [];
+    if (path === '') return documentSlots;
     if (narrowed) return narrowed.slots;
     const builder = builderOf(path);
     return builder ? [listSlot(builder, path)] : [];
   });
 
-  /** The address on screen, with `?focus=` set to `list`, or without it for `null`. */
-  const urlWith = (list: string | null) => {
+  /** The address on screen, with `?focus=` set to `target`, or without it for `null`. */
+  const urlWith = (target: string | null) => {
     // eslint-disable-next-line svelte/prefer-svelte-reactivity -- a copy handed to pushState, not state
     const url = new URL(page.url.href);
-    if (list) url.searchParams.set(FOCUS_PARAM, list);
-    else url.searchParams.delete(FOCUS_PARAM);
+    if (target === null) {
+      url.searchParams.delete(FOCUS_PARAM);
+    } else {
+      url.searchParams.set(FOCUS_PARAM, target);
+    }
     return url;
   };
 
   /**
-   * Opens focus on a list, `sections`, with `selected` selected. Or narrows it to a block,
-   * `sections.1`: that block selected, its fields in the panel.
+   * Opens focus on the document, `''`, or on a list, `sections`, with `selected` selected. Or
+   * narrows it to a block, `sections.1`: that block selected, its fields in the panel.
    */
   function open(target: string, selected?: string) {
     if (nodeAt(target)) {
@@ -166,9 +183,14 @@ export function setBlocksFocusContext(form: DocumentFormContext) {
     }
   }
 
-  /** One level up: the entry before, the list of the narrowed block, or out of focus mode. */
+  /**
+   * One level up: the entry before, the list of the narrowed block, or out of focus mode. The
+   * document's stage is the top: from there, focus closes.
+   */
   function up() {
-    if (depth) {
+    if (path === '') {
+      close();
+    } else if (depth) {
       history.back();
     } else if (narrowed) {
       fromUrl = narrowed.list;
@@ -204,16 +226,18 @@ export function setBlocksFocusContext(form: DocumentFormContext) {
   const homeList = (): string | null => stage.find((slot) => slot.kind === 'list')?.path ?? null;
 
   /**
-   * The root node of the layers: the blocks field's label, or the block the open list hangs off,
-   * with the field's label after it unless the list is that block's one slot.
+   * The root node of the layers: the document's title, the blocks field's label, or the block the
+   * open list hangs off, with the field's label after it unless the list is that block's one slot.
    *
    * ```
+   * ''                     Home              the document
    * plain.0.cells          Columns           its one slot
    * plain.0.extra.labels   Shelf › Labels    in a group of the shelf, no slot
    * ```
    */
   function rootLabel(): string {
-    if (!path) return '';
+    if (path === null) return '';
+    if (path === '') return titleOrUntitled(form.title);
     if (narrowed) return narrowed.title;
     const builder = builderOf(path);
     const fieldLabel = builder?.get.label ?? '';
@@ -227,10 +251,11 @@ export function setBlocksFocusContext(form: DocumentFormContext) {
 
   /**
    * The way down to the open list, blocks fields and blocks only: `sections.1.items` reads
-   * *Sections › Grid › Items*. A container segment, a tab or a group, adds nothing.
+   * *Sections › Grid › Items*. A container segment, a tab or a group, adds nothing. The document
+   * has none: its title is the crumb before them all.
    */
   function breadcrumb(): Crumb[] {
-    if (!path) return [];
+    if (path === null || path === '') return [];
     const crumbs: Crumb[] = [];
     let list = '';
     for (const part of path.split('.')) {
@@ -247,18 +272,19 @@ export function setBlocksFocusContext(form: DocumentFormContext) {
     return crumbs;
   }
 
-  /** The lists the selected block may move to, the one it is in and its own subtree left out. */
+  /**
+   * The lists the selected block may move to, the one it is in and its own subtree left out: the
+   * lists on stage, then those of every node, in layers order.
+   */
   function moveTargets(): { list: string; label: string }[] {
     const current = movableAt();
-    if (!path || !current) return [];
+    if (!current) return [];
     const type = current.value.type;
-    const rootBuilder = builderOf(path);
     const targets: { list: string; label: string }[] = [];
-    if (!narrowed && form.blocks.accepts(path, type) && current.list !== path) {
-      targets.push({
-        list: path,
-        label: rootBuilder?.get.label ?? ''
-      });
+    // The narrowed block's lists are its node's: the loop below names them after it.
+    for (const slot of narrowed ? [] : stage) {
+      if (slot.path === current.list || !form.blocks.accepts(slot.path, type)) continue;
+      targets.push({ list: slot.path, label: slot.label });
     }
     for (const node of allNodes()) {
       if (node.path === current.path || node.path.startsWith(`${current.path}.`)) continue;
@@ -503,11 +529,11 @@ export function setBlocksFocusContext(form: DocumentFormContext) {
     get narrowed() {
       return narrowed;
     },
-    /** The slots on stage: the open list, or the lists of the narrowed block. */
+    /** The slots on stage: the document's, the open list, or the lists of the narrowed block. */
     get stage() {
       return stage;
     },
-    /** Nothing selected: the root node, and the whole list on the stage. */
+    /** Nothing selected: the root node, and the whole stage. */
     get rootSelected() {
       return selection.length === 0;
     },
@@ -518,6 +544,7 @@ export function setBlocksFocusContext(form: DocumentFormContext) {
     isNarrowed,
     insertList,
     isCollapsed,
+    isTarget,
     open,
     close,
     up,

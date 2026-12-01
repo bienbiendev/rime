@@ -78,6 +78,30 @@ test('⌘K puts the page on top, the panel below, and goes there', async ({ page
   await page.waitForURL(panelUrl('pages'));
 });
 
+test('⌘K opens the editor on the whole document, a line it drops once the editor is open', async ({
+  page,
+  request
+}) => {
+  const docId = await createPage(request, 'Editor command');
+  await loginAs(page, ADMIN_EMAIL, PASSWORD);
+  await page.goto(panelUrl('pages', docId));
+  await expect(page.locator('main')).toBeVisible();
+
+  await page.keyboard.press('Control+k');
+  await expect(dialog(page)).toBeVisible();
+  await line(page, 'Document', /^Open the editor$/).click();
+  await expect(dialog(page)).toHaveCount(0);
+  const focus = page.locator('.rz-blocks-focus');
+  await expect(focus).toBeVisible();
+  await expect(page).toHaveURL(/[?&]focus=(&|$)/);
+  await expect(focus.locator('.rz-blocks-focus__renders > .rz-renders')).toHaveCount(5);
+
+  await page.keyboard.press('Control+k');
+  await expect(dialog(page)).toBeVisible();
+  await expect(line(page, 'Document', /^Save$/)).toHaveCount(1);
+  await expect(line(page, 'Document', /^Open the editor$/)).toHaveCount(0);
+});
+
 test('⌘K searches the documents by their title', async ({ page, request }) => {
   // A title no other test writes: pages created in parallel cannot crowd it out of the results
   const title = `Palette ${Date.now()}`;

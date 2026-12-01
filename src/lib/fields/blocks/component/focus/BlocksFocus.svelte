@@ -35,9 +35,14 @@
   /** The overlay starts where the navigation ends, folded or not. */
   const nav = getNavContext();
 
-  /** The list on screen: the open one, or the one the narrowed block sits in. */
+  /**
+   * The list on screen: the open one, or the one the narrowed block sits in. The document's stage
+   * has none.
+   */
   const stageList = $derived(focus.narrowed?.list ?? focus.path ?? '');
   const builder = $derived(stageList ? form.blocks.builder(stageList) : undefined);
+  /** The stage is the document's: its title is the last crumb, and no count follows it. */
+  const onDocument = $derived(focus.path === '');
   /** The types of the list the next insert goes to. */
   const addable = $derived.by(() => {
     const list = focus.insertList();
@@ -76,20 +81,23 @@
   }
 
   // The selection changed. With nothing selected, an Inspector tab turns to Add, or to Layers in a
-  // locked form; a pick from the Layers tab closes the sheet, so the block shows.
+  // locked form or on a stage that holds no list; a pick from the Layers tab closes the sheet, so
+  // the block shows.
   $effect(() => {
     const picked = !focus.rootSelected;
     untrack(() => {
-      if (focus.tab === 'inspector' && !picked) focus.tab = focus.locked ? 'layers' : 'add';
+      if (focus.tab === 'inspector' && !picked) {
+        focus.tab = focus.locked || !homeList ? 'layers' : 'add';
+      }
       if (focus.tab === 'layers') panelOpen = false;
     });
   });
 
-  // Arriving on an empty list: the types to add.
+  // Arriving on a stage whose lists are empty: the types to add.
   $effect(() => {
     const opened = focus.path;
     untrack(() => {
-      if (opened && !focus.locked && !count) focus.tab = 'add';
+      if (opened !== null && !focus.locked && homeList && !count) focus.tab = 'add';
     });
   });
 
@@ -155,7 +163,7 @@
    * can do, every row to go to, and the keys that move around. A dialog open keeps the keys.
    */
   useCommands(() => {
-    if (!focus.path) return [];
+    if (focus.path === null) return [];
     const types = addable;
     const node = focus.currentNode;
     const editing = !focus.locked;
@@ -333,9 +341,23 @@
 >
   <header class="rz-blocks-focus__header">
     <nav class="rz-blocks-focus__crumbs" aria-label="breadcrumb">
-      <button type="button" class="rz-blocks-focus__crumb" onclick={() => focus.close()}>
-        {titleOrUntitled(form.title)}
-      </button>
+      <!--
+        The document's title: the current crumb on its stage, else the way to it. A document with
+        no list on its stage has none to open: its title closes focus.
+      -->
+      {#if onDocument}
+        <span class="rz-blocks-focus__crumb rz-blocks-focus__crumb--current">
+          {titleOrUntitled(form.title)}
+        </span>
+      {:else}
+        <button
+          type="button"
+          class="rz-blocks-focus__crumb"
+          onclick={() => (focus.isTarget('') ? focus.open('') : focus.close())}
+        >
+          {titleOrUntitled(form.title)}
+        </button>
+      {/if}
       {#each crumbs as crumb, index (crumb.list + (crumb.block ?? ''))}
         <span class="rz-blocks-focus__crumb-separator" aria-hidden="true">
           <ChevronRight size={12} />
@@ -357,7 +379,9 @@
           </button>
         {/if}
       {/each}
-      <span class="rz-blocks-focus__count">{countLabel}</span>
+      {#if !onDocument}
+        <span class="rz-blocks-focus__count">{countLabel}</span>
+      {/if}
     </nav>
 
     <div class="rz-blocks-focus__header-actions">
@@ -426,8 +450,9 @@
 
   <div class="rz-blocks-focus__body">
     <!--
-      The stage: the open list, or the narrowed block alone with what it holds. A click beside the
-      blocks selects the root; the blocks and their lists stop their own clicks.
+      The stage: the document's lists, the open list, or the narrowed block alone with what it
+      holds. A click beside the blocks selects the root; the blocks and their lists stop their own
+      clicks.
     -->
     <section class="rz-blocks-focus__renders" role="presentation" onclick={focus.selectRoot}>
       {#key focus.path}

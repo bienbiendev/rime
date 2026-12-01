@@ -26,8 +26,8 @@
       </div>
     </header>
   {/if}
-  {#if focus.path}
-    <!-- The root node: the open list, or the narrowed block. Selected, nothing is. -->
+  {#if focus.path !== null}
+    <!-- The root node: the document, the open list, or the narrowed block. Selected, nothing is. -->
     <button
       type="button"
       class="rz-layers__root"
@@ -37,7 +37,7 @@
       <span class="rz-layers__root-icon"><LayoutList size={13} /></span>
       <span class="rz-layers__root-title">{focus.rootLabel()}</span>
     </button>
-    <!-- The open list, or those the narrowed block holds, each under its name when several. -->
+    <!-- The lists on stage, each under its name when there are several. -->
     {#each focus.stage as slot (slot.path)}
       <LayersList
         {form}

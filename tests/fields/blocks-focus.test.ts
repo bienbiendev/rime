@@ -408,7 +408,10 @@ test('A summary field is one row that opens focus', async ({ page, request }) =>
   await expect(page).toHaveURL(/[?&]focus=extras/);
   await addViaCommand(page, /^Paragraph$/);
   await expect(rows(page)).toHaveCount(1);
-  await page.locator('.rz-blocks-focus .rz-blocks-focus__crumb').first().click();
+  await page
+    .locator('.rz-blocks-focus__header-actions')
+    .getByRole('button', { name: 'Close' })
+    .click();
   await expect(page.locator('.rz-blocks-focus')).toHaveCount(0);
   await expect(extras.locator('.rz-blocks__count')).toHaveText(/1 block/);
 
@@ -940,6 +943,90 @@ test('"Open the editor" on a list in a group of a block opens that list alone', 
   const crumbs = page.locator('.rz-blocks-focus__crumbs');
   await expect(crumbs.locator('.rz-blocks-focus__crumb--current')).toHaveText(/Labels/);
   await expect(crumbs.getByRole('button', { name: 'Shelf', exact: true })).toBeVisible();
+});
+
+/** The first-level lists of `pages`, in config order: the stage of the document. */
+const DOCUMENT_LISTS = ['Sections', 'Extras', 'Plain', 'Twins', 'Layout'];
+
+test('"Open the editor" in the header opens the document: its lists under their labels, a block drags from one to another', async ({
+  page,
+  request
+}) => {
+  const docId = await createPage(request);
+  await loginAs(page, ADMIN_EMAIL, PASSWORD);
+  await page.goto(panelUrl('pages', docId));
+
+  await page.locator('.rz-document-actions [data-focus-open=""]').click();
+  const focus = page.locator('.rz-blocks-focus');
+  await expect(focus).toBeVisible();
+  await expect(page).toHaveURL(/[?&]focus=(&|$)/);
+
+  // Every list of the document, each under its label.
+  const renders = focus.locator('.rz-blocks-focus__renders');
+  await expect(renders.locator(':scope > .rz-renders')).toHaveCount(5);
+  await expect(renders.locator(':scope > .rz-stage__label')).toHaveText(DOCUMENT_LISTS);
+  await expect(renders.locator(':scope > .rz-renders').first()).toHaveAttribute(
+    'data-list',
+    'sections'
+  );
+
+  // The title is the root of the layers and the last crumb, with no count after it.
+  await expect(page.locator('.rz-layers__root-title')).toHaveText('Focus mode');
+  await expect(page.locator('.rz-layers__child-label')).toHaveText(DOCUMENT_LISTS);
+  await expect(rows(page)).toHaveCount(4);
+  const crumbs = focus.locator('.rz-blocks-focus__crumbs');
+  await expect(crumbs.locator('.rz-blocks-focus__crumb--current')).toHaveText('Focus mode');
+  await expect(crumbs.locator('button')).toHaveCount(0);
+  await expect(crumbs.locator('.rz-blocks-focus__count')).toHaveCount(0);
+
+  // Beta drags from the sections into the extras, which take paragraphs too.
+  const extras = page.locator('.rz-layers__list[data-list="extras"]');
+  await page
+    .locator('.rz-layers__list[data-list="sections"] > .rz-layers__item')
+    .last()
+    .locator(':scope > .rz-layers__row')
+    .dragTo(extras);
+  await expect(extras.locator(':scope > .rz-layers__item')).toHaveCount(1);
+  await expect(
+    renders.locator(':scope > .rz-renders[data-list="extras"] > .rz-renders__item')
+  ).toHaveCount(1);
+
+  await save(page);
+  await expect.poll(async () => (await readExtras(page, docId)).map(labelOf)).toEqual(['Beta']);
+  await expect
+    .poll(async () => (await readSections(page, docId)).map(labelOf))
+    .toEqual(['Alpha', 'grid']);
+});
+
+test('The title crumb opens the document from a list, a reload reopens it, and Escape closes it', async ({
+  page,
+  request
+}) => {
+  const docId = await createPage(request);
+  await loginAs(page, ADMIN_EMAIL, PASSWORD);
+  await page.goto(`${panelUrl('pages', docId)}?focus=sections`);
+
+  const focus = page.locator('.rz-blocks-focus');
+  const crumbs = focus.locator('.rz-blocks-focus__crumbs');
+  const lists = focus.locator('.rz-blocks-focus__renders > .rz-renders');
+  await expect(lists).toHaveCount(1);
+
+  // From the list, the title opens the document's stage.
+  await crumbs.getByRole('button', { name: 'Focus mode' }).click();
+  await expect(page).toHaveURL(/[?&]focus=(&|$)/);
+  await expect(lists).toHaveCount(5);
+  await expect(crumbs.locator('.rz-blocks-focus__crumb--current')).toHaveText('Focus mode');
+
+  // The address reopens it.
+  await page.reload();
+  await expect(focus).toBeVisible();
+  await expect(lists).toHaveCount(5);
+  await expect(page.locator('.rz-layers__root-title')).toHaveText('Focus mode');
+
+  // Nothing selected, Escape closes focus: the document is the top.
+  await page.keyboard.press('Escape');
+  await expect(focus).toHaveCount(0);
+  await expect(page).not.toHaveURL(/focus=/);
 });
 
 test('The list in the document adds, duplicates, moves and deletes its blocks', async ({
