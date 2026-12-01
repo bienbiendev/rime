@@ -238,6 +238,33 @@ test('⌘K in a "Create new" sheet lists one Save, which saves the sheet\'s docu
   expect((await response.json()).docs).toHaveLength(1);
 });
 
+test('⌘K in a "Create new" sheet does not offer the page\'s "Open the editor"', async ({
+  page,
+  request
+}) => {
+  const docId = await createPage(request, 'Sheet editor');
+  await loginAs(page, ADMIN_EMAIL, PASSWORD);
+  await page.goto(panelUrl('pages', docId));
+  await expect(page.locator('main')).toBeVisible();
+
+  // On the page, the line is there.
+  await page.keyboard.press('Control+k');
+  await expect(dialog(page)).toBeVisible();
+  await expect(line(page, 'Document', /^Open the editor$/)).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(dialog(page)).toHaveCount(0);
+
+  // Over the sheet's document, which has no focus mode, it is not.
+  const tags = page.locator('fieldset[data-path="tags"]');
+  await tags.getByRole('button', { name: /Create new/ }).click();
+  await expect(page.locator('.rz-sheet-content[data-state="open"]')).toBeVisible();
+  await page.keyboard.press('Control+k');
+  const palette = dialog(page).filter({ has: page.locator('.rz-command-palette__list') });
+  await expect(palette).toBeVisible();
+  await expect(line(page, 'Document', /^Save$/)).toHaveCount(1);
+  await expect(line(page, 'Document', /^Open the editor$/)).toHaveCount(0);
+});
+
 test('⌘K in a "Create new" sheet opens the page\'s delete dialog over the sheet, and Escape closes the dialog alone', async ({
   page,
   request

@@ -1033,6 +1033,38 @@ test('The title crumb opens the document from a list, a reload reopens it, and E
   await expect(page).not.toHaveURL(/focus=/);
 });
 
+test('Escape goes back as the back button does: from the document the title crumb opened, to the list', async ({
+  page,
+  request
+}) => {
+  const docId = await createPage(request);
+  await loginAs(page, ADMIN_EMAIL, PASSWORD);
+  await page.goto(panelUrl('pages', docId));
+
+  // "Open the editor" on the sections, then the title crumb: two entries of the history.
+  await page.locator('[data-focus-open="sections"]').click();
+  const focus = page.locator('.rz-blocks-focus');
+  const lists = focus.locator('.rz-blocks-focus__renders > .rz-renders');
+  await expect(page).toHaveURL(/[?&]focus=sections(&|$)/);
+  await focus
+    .locator('.rz-blocks-focus__crumbs')
+    .getByRole('button', { name: 'Focus mode' })
+    .click();
+  await expect(page).toHaveURL(/[?&]focus=(&|$)/);
+  await expect(lists).toHaveCount(5);
+
+  // Nothing selected, Escape steps back one entry: the list.
+  await page.keyboard.press('Escape');
+  await expect(page).toHaveURL(/[?&]focus=sections(&|$)/);
+  await expect(lists).toHaveCount(1);
+  await expect(lists).toHaveAttribute('data-list', 'sections');
+
+  // Then the form.
+  await page.keyboard.press('Escape');
+  await expect(focus).toHaveCount(0);
+  await expect(page).not.toHaveURL(/focus=/);
+});
+
 test('On the document, each list has an add under it that adds to it, and / adds to the first', async ({
   page,
   request

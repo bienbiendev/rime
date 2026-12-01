@@ -283,9 +283,13 @@
     return () => window.removeEventListener('pagehide', release);
   });
 
+  /** A nested document, the "Create new" sheet of a relation, is open over this one. */
+  const nestedOpen = () => !!document.querySelector('form.rz-document[data-nested]');
+
   /**
    * ⌘S from anywhere in the document, a field included. While focus is closed on a document that
-   * has lists for it, the line that opens it.
+   * has lists for it, the line that opens it; not while a nested document is open over it, which
+   * has no focus mode, and whose palette would open this one's under it.
    */
   useCommands(() => [
     {
@@ -304,6 +308,7 @@
             label: t__('fields.open_editor'),
             group: t__('common.document'),
             icon: Maximize2,
+            when: () => !nestedOpen(),
             run: () => focus.open('')
           }
         ]
@@ -317,8 +322,11 @@
     if (!formElement) throw Error('formElement is not defined');
     if (!form.canSubmit) return;
     const saveButton = formElement.querySelector('button[data-submit]');
-    if (saveButton) formElement.requestSubmit(saveButton as HTMLButtonElement);
-    else formElement.requestSubmit();
+    if (saveButton) {
+      formElement.requestSubmit(saveButton as HTMLButtonElement);
+    } else {
+      formElement.requestSubmit();
+    }
   }
 
   /** Lets a held redirect go; the API key dialog calls it when it closes. */

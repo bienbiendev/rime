@@ -16,10 +16,10 @@
   const node = $derived(focus.currentNode);
 
   /**
-   * The selected node's fields without the lists that are its slots, which the stage shows: at
-   * the top level and in its tabs. A list in a group stays in its group.
+   * The selected node's fields without its lists, which the stage shows: at the top level and in
+   * its tabs. A list in a group stays in its group. The same node gets the same fields back.
    */
-  const fields = $derived(node ? withoutSlots(node.fields, node.slots) : []);
+  const fields = $derived(node ? withoutSlots(node.fields) : []);
 
   const countOf = (list: string) => {
     const count = form.blocks.list(list).length;

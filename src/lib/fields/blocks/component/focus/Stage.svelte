@@ -39,7 +39,7 @@
       <RenderNode {form} node={focus.slotNode(slot)} {onRemove} />
     {:else}
       {#if focus.stage.length > 1}
-        <p class="rz-stage__label" data-list={slot.path}>{slot.label}</p>
+        <p class="rz-stage__label">{slot.label}</p>
       {/if}
       <Renders {form} list={slot.path} {onRemove} />
       {#if onDocument && !focus.locked}

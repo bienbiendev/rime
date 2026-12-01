@@ -1,12 +1,11 @@
 import type { FieldBuilder, FormFieldBuilder } from '#lib/core/fields/builders/index.js';
-import { getFieldAtPath } from '#lib/core/fields/util.js';
 import { walkValues } from '#lib/core/fields/walk.js';
 import type { GenericBlock } from '#lib/core/prototype/types.js';
 import type { BlocksBuilder, BlocksFieldBlock } from '#lib/fields/blocks/index.js';
 import type { GroupFieldBuilder } from '#lib/fields/group/index.js';
 import { repeatableTitle } from '#lib/fields/repeatable.js';
 import type { TabsBuilder } from '#lib/fields/tabs/index.js';
-import { blockPath, parseBlockPath, withBlockTypes } from '#lib/panel/context/blocks-ops.js';
+import { blockPath, blocksFieldAt, listAt, parseBlockPath } from '#lib/panel/context/blocks-ops.js';
 import { getValueAtPath } from '#lib/util/object.js';
 import { capitalize } from '#lib/util/string.js';
 import type { Dic } from '#lib/util/types.js';
@@ -75,6 +74,9 @@ const isTabs = (field: FieldBuilder): field is TabsBuilder => field.type === 'ta
 const isGroup = (field: FieldBuilder): field is GroupFieldBuilder => field.type === 'group';
 const isList = (slot: FocusSlot): slot is ListSlot => slot.kind === 'list';
 
+/** `sections.1` ends on an index, a block's path; `sections` and `layout.hero` do not. */
+export const endsOnIndex = (path: string) => /\.\d+$/.test(path);
+
 /** Every field shows: a node's place in the config is read with it. */
 const always: Shows = () => true;
 
@@ -117,9 +119,9 @@ export function slotsOf(fields: FieldBuilder[], path: string, shows: Shows): Foc
   /** `prefix` is the way from the holder down to `list`: `''`, or `more` inside that tab. */
   const visit = (list: FieldBuilder[], prefix: string) => {
     for (const field of list) {
-      if (!field.name) {
-        // A container with no name of its own, tabs: each branch adds its segment.
-        for (const node of field.use.nodes()) visit(node.fields, join(prefix, node.segment));
+      if (isTabs(field)) {
+        // Tabs have no name of their own: each tab adds its segment.
+        for (const tab of field.get.tabs) visit(tab.get.fields, join(prefix, tab.name));
       } else if (isBlocks(field)) {
         const name = join(prefix, field.name);
         const at = join(path, name);
@@ -232,12 +234,6 @@ export function groupNode({
   };
 }
 
-/** The blocks field a list path names, read through the document for the block types. */
-function listBuilder(fields: FieldBuilder[], doc: Dic, list: string) {
-  const field = getFieldAtPath(withBlockTypes(list, doc, fields), fields);
-  return field && isBlocks(field) ? field : undefined;
-}
-
 /**
  * The node at `path`, or nothing: the block at the index of a blocks list the path ends on, or
  * the group with a render placed there in the document or in a tab. A group is read off its place
@@ -251,13 +247,13 @@ function listBuilder(fields: FieldBuilder[], doc: Dic, list: string) {
  * ```
  */
 export function findNode({ fields, doc, shows }: Source, path: string): FocusNode | null {
-  if (!/\.\d+$/.test(path)) {
+  if (!endsOnIndex(path)) {
     const slot = slotsOf(fields, '', always).find((candidate) => candidate.path === path);
     return slot?.kind === 'node' ? groupNode({ slot, doc, shows }) : null;
   }
   const { list, index } = parseBlockPath(path);
-  const builder = listBuilder(fields, doc, list);
-  const block = getValueAtPath<GenericBlock[]>(list, doc)?.[index];
+  const builder = blocksFieldAt(list, doc, fields);
+  const block = listAt(doc, list)[index];
   return builder && block ? blockNode({ list, index, block, builder, shows }) : null;
 }
 
@@ -281,11 +277,21 @@ export function findHolder(source: Source, list: string): FocusNode | null {
   return null;
 }
 
+/** The answers of `withoutSlots`, by the fields array asked about. */
+const withoutLists = new WeakMap<FieldBuilder[], FieldBuilder[]>();
+
+/** `[a, b]` and `[a, b]`: the same items in the same order. */
+const sameItems = <T>(a: readonly T[], b: readonly T[]) =>
+  a.length === b.length && a.every((item, index) => item === b[index]);
+
 /**
- * A holder's fields without the lists that are its slots, through its tabs: what the inspector
- * draws, the slots being on the stage. A tab left with no field goes, and a tabs left with no
- * tab. A list in a group stays in its group. The config does not change: a tabs is drawn from a
- * copy.
+ * A holder's fields without its blocks lists, at the top level and in its tabs: what the
+ * inspector draws, the lists being on the stage, or hidden and drawn nowhere. A tab left with no
+ * field goes, and a tabs left with no tab. A list in a group stays in its group.
+ *
+ * It reads the config only, and the config does not change: a tabs that loses a field is drawn
+ * from a copy, one that loses none is itself, and the same `fields` get the same answer, so a
+ * field drawn from it keeps its state while the document changes.
  *
  * ```ts
  * // block('shelf').fields(
@@ -293,26 +299,30 @@ export function findHolder(source: Source, list: string): FocusNode | null {
  * //   tabs(tab('more').fields(blocks('cards', […]))),
  * //   group('extra').fields(blocks('labels', […]))
  * // )
- * withoutSlots(shelf.fields, shelfNode.slots) // [ text('title'), group('extra') ]
+ * withoutSlots(shelf.fields) // [ text('title'), group('extra'), …the hidden type, path, position ]
  * ```
  */
-export function withoutSlots(fields: FieldBuilder[], slots: FocusSlot[]): FieldBuilder[] {
-  const names = new Set(slots.map((slot) => slot.name));
-  /** `prefix` is the way from the holder down to `list`: `''`, or `more` inside that tab. */
-  const visit = (list: FieldBuilder[], prefix: string): FieldBuilder[] =>
-    list.flatMap((field) => {
-      if (isTabs(field)) {
-        const tabs = field.get.tabs
-          .map((tab) => tab.clone().fields(...visit(tab.get.fields, join(prefix, tab.name))))
-          .filter((tab) => tab.get.fields.length > 0);
-        if (!tabs.length) return [];
-        const copy = field.clone();
-        copy.field.tabs = tabs;
-        return [copy];
-      }
-      return isBlocks(field) && names.has(join(prefix, field.name)) ? [] : [field];
-    });
-  return visit(fields, '');
+export function withoutSlots(fields: FieldBuilder[]): FieldBuilder[] {
+  const known = withoutLists.get(fields);
+  if (known) return known;
+  const kept = fields.flatMap((field): FieldBuilder[] => {
+    if (isBlocks(field)) return [];
+    if (!isTabs(field)) return [field];
+    const tabs = field.get.tabs
+      .map((tab) => {
+        const tabFields = withoutSlots(tab.get.fields);
+        return tabFields === tab.get.fields ? tab : tab.clone().fields(...tabFields);
+      })
+      .filter((tab) => tab.get.fields.length > 0);
+    if (!tabs.length) return [];
+    if (sameItems(tabs, field.get.tabs)) return [field];
+    const copy = field.clone();
+    copy.field.tabs = tabs;
+    return [copy];
+  });
+  const answer = sameItems(kept, fields) ? fields : kept;
+  withoutLists.set(fields, answer);
+  return answer;
 }
 
 /**

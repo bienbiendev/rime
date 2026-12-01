@@ -277,12 +277,11 @@ describe('withoutSlots', () => {
           )
         : field.name
     );
-  const gridSlots = slotsOf(grid.get.fields, 'sections.1', all);
   /** The hidden fields every block ends with. */
   const own = ['type', 'path', 'position'];
 
-  it('leaves out the slots at the top level and in the tabs, a group and a tree kept whole', () => {
-    expect(shape(withoutSlots(grid.get.fields, gridSlots))).toEqual([
+  it('leaves out the lists at the top level and in the tabs, a group and a tree kept whole', () => {
+    expect(shape(withoutSlots(grid.get.fields))).toEqual([
       'title',
       { more: ['caption'], seo: ['description'] },
       'extra',
@@ -297,23 +296,37 @@ describe('withoutSlots', () => {
       tabs(tab('more').fields(cards)),
       tabs(tab('one').fields(items), tab('two').fields(text('caption')))
     );
-    const slots = slotsOf(shelf.get.fields, 'sections.0', all);
 
-    expect(shape(withoutSlots(shelf.get.fields, slots))).toEqual([
-      'title',
-      { two: ['caption'] },
-      ...own
-    ]);
+    expect(shape(withoutSlots(shelf.get.fields))).toEqual(['title', { two: ['caption'] }, ...own]);
   });
 
-  it('keeps a list that is no slot: hidden, the inspector hides it as the form does', () => {
-    const slots = gridSlots.filter((slot) => slot.name !== 'items');
+  it('leaves out a list its condition hides: it is drawn nowhere', () => {
+    const later = block('later').fields(
+      text('title'),
+      blocks('hidden', [note]).condition(() => false)
+    );
 
-    expect(shape(withoutSlots(grid.get.fields, slots))).toContain('items');
+    expect(shape(withoutSlots(later.get.fields))).toEqual(['title', ...own]);
+  });
+
+  it('answers the same fields for the same fields', () => {
+    expect(withoutSlots(grid.get.fields)).toBe(withoutSlots(grid.get.fields));
+    const tabsOf = (fields: ReturnType<typeof withoutSlots>) =>
+      fields.find((field) => field.type === 'tabs');
+    expect(tabsOf(withoutSlots(grid.get.fields))).toBe(tabsOf(withoutSlots(grid.get.fields)));
+  });
+
+  it('answers the fields themselves, and a tabs itself, when no list is left out', () => {
+    const seo = tabs(tab('seo').fields(text('description')));
+    const plain = block('plain').fields(text('title'), seo);
+
+    expect(withoutSlots(plain.get.fields)).toBe(plain.get.fields);
+    const card = block('card').fields(items, seo);
+    expect(withoutSlots(card.get.fields)[0]).toBe(seo);
   });
 
   it('leaves the config as it is', () => {
-    withoutSlots(grid.get.fields, gridSlots);
+    withoutSlots(grid.get.fields);
 
     expect(shape(grid.get.fields)).toEqual([
       'title',

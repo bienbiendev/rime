@@ -13,6 +13,7 @@ import { getContext, setContext } from 'svelte';
 import { SvelteSet } from 'svelte/reactivity';
 import {
   blockNode,
+  endsOnIndex,
   findHolder,
   findNode,
   groupNode,
@@ -40,9 +41,6 @@ const FOCUS_PARAM = 'focus';
 type PageState = { blocksFocus?: string; blocksFocusDepth?: number };
 
 export type SidebarTab = 'layers' | 'inspector' | 'add';
-
-/** `sections.1` ends on an index, `sections` does not. */
-const endsOnIndex = (target: string) => /\.\d+$/.test(target);
 
 /**
  * One step of the way down to the open list: a blocks field, a block, or a group. A click opens
@@ -210,13 +208,18 @@ export function setBlocksFocusContext(form: DocumentFormContext) {
   }
 
   /**
-   * One level up: the entry before, the list of the narrowed block, the document from a narrowed
-   * group, or out of focus mode. The document's stage is the top: from there, focus closes.
+   * One level up, as the back button goes: the entry before, while focus pushed one. Opened by
+   * the address: the list of the narrowed block, the document from a narrowed group, else out of
+   * focus mode, the document's stage included.
+   *
+   * ```
+   * the field's "Open the editor", the title crumb, up   -> the list
+   * ?focus=sections.1, up                                 -> ?focus=sections
+   * ?focus=, up                                           -> closed
+   * ```
    */
   function up() {
-    if (path === '') {
-      close();
-    } else if (depth) {
+    if (depth) {
       history.back();
     } else if (narrowed) {
       const target = narrowed.kind === 'block' ? narrowed.list : '';
@@ -444,8 +447,11 @@ export function setBlocksFocusContext(form: DocumentFormContext) {
     if (locked) return;
     pickList = list ?? null;
     const types = pickTypes();
-    if (types.length === 1) insertPicked(types[0].name);
-    else picking = true;
+    if (types.length === 1) {
+      insertPicked(types[0].name);
+    } else {
+      picking = true;
+    }
   }
 
   /** Adds the type picked where the picker was opened. */

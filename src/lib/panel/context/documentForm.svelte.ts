@@ -13,7 +13,6 @@ import { findInlineTitle } from '#lib/core/prototype/shared/title/find-title.js'
 import { AUTO_SAVE_DELAY_MS } from '#lib/core/prototype/shared/versions/constant.js';
 import type { AreaSlug, GenericBlock, GenericDoc, TreeBlock } from '#lib/core/prototype/types.js';
 import { apiUrl, panelUrl } from '#lib/core/routes/util.js';
-import type { BlocksBuilder } from '#lib/fields/blocks/index.js';
 import { isJSONContent } from '#lib/fields/rich-text/json.js';
 import type { FormField } from '#lib/types.js';
 import { isObjectLiteral, omit } from '#lib/util/object.js';
@@ -30,9 +29,11 @@ import { getValueAtPath, setValueAtPath } from '../../util/object.js';
 import { snapshot } from '../../util/state.js';
 import { getAPIProxyContext } from './api-proxy.svelte.js';
 import {
+  blocksFieldAt,
   duplicateBlock as duplicateBlockIn,
   fromClipboard,
   insertBlock,
+  listAt,
   mergeTypedSince,
   moveBlock as moveBlockIn,
   parseBlockPath,
@@ -220,14 +221,12 @@ function createDocumentFormState<T extends WithOptional<GenericDoc, 'id'> = Gene
   const blocks = {
     /** The blocks of a list, as stored: read-only, the operations below change them. */
     list(list: string): readonly GenericBlock[] {
-      return getValueAtPath<GenericBlock[]>(list, doc) ?? [];
+      return listAt(doc, list);
     },
 
     /** The `BlocksBuilder` a list path names, read through the document for the block types. */
     builder(list: string) {
-      const typed = withBlockTypes(list, doc, documentConfig.fields);
-      const field = getFieldAtPath(typed, documentConfig.fields);
-      return field && field.type === 'blocks' ? (field as BlocksBuilder) : undefined;
+      return blocksFieldAt(list, doc, documentConfig.fields);
     },
 
     /** Whether the list's block set has this type. */

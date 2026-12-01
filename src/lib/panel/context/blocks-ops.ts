@@ -1,6 +1,7 @@
 import type { FieldBuilder } from '#lib/core/fields/builders/index.js';
 import { getFieldAtPath } from '#lib/core/fields/util.js';
 import type { GenericBlock } from '#lib/core/prototype/types.js';
+import type { BlocksBuilder } from '#lib/fields/blocks/index.js';
 import type { FormErrors } from '#lib/panel/types.js';
 import { getValueAtPath, isObjectLiteral, setValueAtPath } from '#lib/util/object.js';
 import { isWithin, normalizeFieldPath } from '#lib/util/string.js';
@@ -88,6 +89,24 @@ export const withBlockTypes = (path: string, doc: Dic, fields: FieldBuilder[]) =
 };
 
 /**
+ * The blocks field a list path names, read through the document for the block types, or nothing
+ * for a path that names no blocks field.
+ *
+ * ```
+ * blocksFieldAt('sections.0.items', doc, fields) // the `items` field of the block at sections.0
+ * blocksFieldAt('title', doc, fields)            // undefined
+ * ```
+ */
+export const blocksFieldAt = (
+  list: string,
+  doc: Dic,
+  fields: FieldBuilder[]
+): BlocksBuilder | undefined => {
+  const field = getFieldAtPath(withBlockTypes(list, doc, fields), fields);
+  return field && field.type === 'blocks' ? (field as BlocksBuilder) : undefined;
+};
+
+/**
  * Every `path` and `position` under a list, rewritten from the list's own path: the block's, and
  * those of the lists nested in it.
  */
@@ -129,6 +148,10 @@ export const withFreshIds = <T>(value: T, options: { locale?: string } = {}): T 
   };
   return reset(cloneDeep(value), true) as T;
 };
+
+/** The blocks of the list at `list`, as the document holds them, `[]` when it has none. */
+export const listAt = (doc: Dic, list: string): readonly GenericBlock[] =>
+  getValueAtPath<GenericBlock[]>(list, doc) ?? [];
 
 /** A deep copy of the list at `list`, `[]` when the document has none. */
 export const readList = (doc: Dic, list: string): GenericBlock[] =>

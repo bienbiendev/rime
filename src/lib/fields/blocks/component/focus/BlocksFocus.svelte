@@ -146,8 +146,11 @@
 
   /** Escape goes back one step: the selection, then one level up. The sheet closes itself. */
   function back() {
-    if (!focus.rootSelected) focus.selectRoot();
-    else focus.up();
+    if (!focus.rootSelected) {
+      focus.selectRoot();
+    } else {
+      focus.up();
+    }
   }
 
   /** Pastes after the selection, and warns when nothing was copied or the list refuses its type. */
