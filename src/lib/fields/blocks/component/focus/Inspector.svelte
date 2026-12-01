@@ -21,6 +21,11 @@
    */
   const fields = $derived(node ? withoutSlots(node.fields) : []);
 
+  /** "Focus on this block", or "Focus on this group". */
+  const focusLabel = $derived(
+    node?.kind === 'group' ? t__('fields.focus_group') : t__('fields.focus_block')
+  );
+
   const countOf = (list: string) => {
     const count = form.blocks.list(list).length;
     return count === 1
@@ -46,8 +51,8 @@
           variant="ghost"
           size="sm"
           icon={Focus}
-          title={t__('fields.focus_block')}
-          aria-label={t__('fields.focus_block')}
+          title={focusLabel}
+          aria-label={focusLabel}
           onclick={() => focus.open(node.path)}
         >
           {t__('fields.focus')}

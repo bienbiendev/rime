@@ -58,6 +58,7 @@ export default {
   open_editor: 'Open the editor',
   open_in_editor: 'Open in the editor',
   focus_block: 'Focus on this block',
+  focus_group: 'Focus on this group',
   add_a_block: 'Add a block',
   block_actions: 'Block actions',
   fold: 'Collapse',

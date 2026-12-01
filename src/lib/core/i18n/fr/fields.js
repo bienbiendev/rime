@@ -58,6 +58,7 @@ export default {
   open_editor: 'Ouvrir l’éditeur',
   open_in_editor: 'Ouvrir dans l’éditeur',
   focus_block: 'Se concentrer sur ce bloc',
+  focus_group: 'Se concentrer sur ce groupe',
   add_a_block: 'Ajouter un bloc',
   block_actions: 'Actions du bloc',
   fold: 'Replier',
