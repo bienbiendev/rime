@@ -9,7 +9,7 @@
     config: BuiltCollection;
     /** `sm`: an icon alone. `default`: an icon and the label. */
     size?: 'sm' | 'default';
-    /** The labelled button's look; `default` is the primary one. */
+    /** The button's look; `default` is the primary one. */
     variant?: 'default' | 'outline' | 'secondary' | 'ghost';
   };
   const { config, size = 'default', variant = 'default' }: Props = $props();
@@ -25,29 +25,13 @@
   <Button
     {variant}
     size="icon-sm"
-    class="rz-button-create--icon"
+    icon={Plus}
     href={createPathname}
     aria-label={buttonLabel}
     title={buttonLabel}
-  >
-    <Plus size={15} />
-  </Button>
+  />
 {:else}
   <Button {variant} size="sm" icon={Plus} href={createPathname}>
     {buttonLabel}
   </Button>
 {/if}
-
-<style type="postcss">
-  /* A plain plus, subtle until hovered. */
-  :global(.rz-button.rz-button-create--icon) {
-    width: var(--rz-size-7);
-    height: var(--rz-size-7);
-    border-radius: var(--rz-radius-md);
-    color: var(--rz-fg-subtle);
-
-    &:hover {
-      color: var(--rz-fg);
-    }
-  }
-</style>

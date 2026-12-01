@@ -57,16 +57,15 @@
   {#snippet actions()}
     {#if entry.canCreate && isUpload}
       <Button
-        variant="ghost"
+        variant="outline"
         size="icon-sm"
-        class="rz-dashboard-collection__upload"
         icon={Upload}
         aria-label={t__('common.collection_upload')}
         title={t__('common.collection_upload')}
         onclick={() => (uploadOpen = true)}
       />
     {:else if entry.canCreate}
-      <ButtonCreate config={collectionConfig} size="sm" />
+      <ButtonCreate config={collectionConfig} size="sm" variant="outline" />
     {/if}
     <a class="rz-dashboard-collection__more" href={entry.link}>
       {t__('common.view_all')}<span class="rz-sr-only"> {entry.title}</span>
@@ -123,18 +122,6 @@
 
 <style type="postcss">
   @import '../../style/mixins/index.css';
-
-  /* A plain upload arrow, subtle until hovered, like the plus of the other cards. */
-  :global(.rz-button.rz-dashboard-collection__upload) {
-    width: var(--rz-size-7);
-    height: var(--rz-size-7);
-    border-radius: var(--rz-radius-md);
-    color: var(--rz-fg-subtle);
-
-    &:hover {
-      color: var(--rz-fg);
-    }
-  }
 
   .rz-dashboard-collection__more {
     display: inline-flex;
