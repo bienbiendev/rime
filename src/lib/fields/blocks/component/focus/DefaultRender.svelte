@@ -9,16 +9,19 @@
   const { node, error, children }: Props = $props();
 
   const Icon = $derived(node.icon ?? ToyBrick);
-  const label = $derived(node.config?.label || capitalize(node.value.type));
+  /** A block's type label; a group's is its title. */
+  const label = $derived(
+    node.kind === 'block' ? node.config?.label || capitalize(node.value.type) : node.title
+  );
 
   $effect(() => {
-    if (error) console.error(`Render of block ${node.path} failed`, error);
+    if (error) console.error(`Render of ${node.kind} ${node.path} failed`, error);
   });
 </script>
 
 <!--
-  A block without a render, or one whose render threw: a row with its icon, its title and its
-  type, then its lists of blocks under it. Its fields are in the inspector.
+  A block without a render, or a node whose render threw: a row with its icon, its title and a
+  block's type, then its lists of blocks under it. Its fields are in the inspector.
 -->
 <div class="rz-default-render" data-error={error ? '' : undefined}>
   <p class="rz-default-render__row">

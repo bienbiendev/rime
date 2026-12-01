@@ -24,10 +24,12 @@ import {
 } from '#lib/fields/index.js';
 import { access } from '#lib/core/auth/access.js';
 import { Collection } from '$rime/config';
+import Banner from './renders/Banner.svelte';
 import Gallery from './renders/Gallery.svelte';
 import Grid from './renders/Grid.svelte';
 import Image from './renders/Image.svelte';
 import Paragraph from './renders/Paragraph.svelte';
+import Source from './renders/Source.svelte';
 import GalleryThumbnail from './thumbnails/Gallery.svelte';
 import GridThumbnail from './thumbnails/Grid.svelte';
 import ImageThumbnail from './thumbnails/Image.svelte';
@@ -67,8 +69,12 @@ const blockGrid = block('grid')
 // Blocks without a render: rows on the focus stage, a columns block holding notes of its own.
 const blockNote = block('note').fields(text('text'));
 const blockColumns = block('columns').fields(text('title'), blocks('cells', [blockNote]));
-// A group inside a block: the inspector draws it folded, its preview reading `source.author`
-const blockQuote = block('quote').fields(text('text'), group('source').fields(text('author')));
+// A group inside a block: the inspector draws it folded, its preview reading `source.author`. Its
+// render is too deep to be used, and the console says so.
+const blockQuote = block('quote').fields(
+  text('text'),
+  group('source').fields(text('author')).render(Source)
+);
 // A list in a tab of a block is on the focus stage with its block, `more.cards`; a list in a group
 // of a block is not, and opens alone, `extra.labels`.
 const blockShelf = block('shelf').fields(
@@ -86,6 +92,19 @@ const blockCallToAction = block('call_to_action').fields(
   text('title').required(),
   relation('image').to('targets')
 );
+
+// A group in the document with a render: a piece of the document's stage in focus mode, and a
+// card in the form that opens it. Its render edits the heading in place and places the tiles;
+// `wide` is in the inspector. Hidden on the homepage, as the slug is. The heading has a default,
+// so a page created without it is valid.
+const groupBanner = group('banner')
+  .fields(
+    text('heading').required().defaultValue('Welcome'),
+    toggle('wide'),
+    blocks('tiles', [blockNote])
+  )
+  .render(Banner)
+  .condition((_, siblings) => siblings.isHome !== true);
 
 export const Pages = Collection.create('pages', {
   // Pages hang under one another: the list's tree view and the parent field.
@@ -188,6 +207,7 @@ export const Pages = Collection.create('pages', {
       group('card').fields(text('cardTitle'))
     ),
 
+    groupBanner,
     blocks('sections', [blockParagraph, blockImage, blockKeyFacts, blockGrid, blockGallery]),
     // One row in the form, edited in focus mode.
     blocks('extras', [blockParagraph, blockImage]).layout('summary'),

@@ -5,6 +5,7 @@
   import LayoutList from '@lucide/svelte/icons/layout-list';
   import { getBlocksFocusContext } from './focus.svelte.js';
   import LayersList from './LayersList.svelte';
+  import LayersRow from './LayersRow.svelte';
 
   type Props = { form: DocumentFormContext };
   const { form }: Props = $props();
@@ -37,14 +38,23 @@
       <span class="rz-layers__root-icon"><LayoutList size={13} /></span>
       <span class="rz-layers__root-title">{focus.rootLabel()}</span>
     </button>
-    <!-- The lists on stage, each under its name when there are several. -->
+    <!--
+      The slots on stage: a list, under its name when there are several slots, or a group, a row
+      outside the sortable lists, its lists under it.
+    -->
     {#each focus.stage as slot (slot.path)}
-      <LayersList
-        {form}
-        list={slot.path}
-        depth={1}
-        label={focus.stage.length > 1 ? slot.label : undefined}
-      />
+      {#if slot.kind === 'node'}
+        <ul class="rz-layers__nodes">
+          <LayersRow {form} node={focus.slotNode(slot, 1)} />
+        </ul>
+      {:else}
+        <LayersList
+          {form}
+          list={slot.path}
+          depth={1}
+          label={focus.stage.length > 1 ? slot.label : undefined}
+        />
+      {/if}
     {/each}
   {/if}
 </div>
@@ -121,5 +131,11 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  /* A group's row, as wide as the panel, as a list's rows are. */
+  .rz-layers__nodes {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
   }
 </style>

@@ -1,15 +1,20 @@
 import type { GenericBlock } from '#lib/core/prototype/types.js';
 import { block, blocks, group, tab, tabs, text, tree } from '#lib/fields/index.js';
 import type { TabsBuilder } from '#lib/fields/tabs/index.js';
+import type { GroupRenderProps } from '#lib/fields/types.js';
+import type { Component } from 'svelte';
 import { describe, expect, it } from 'vitest';
 import {
   blockNode,
   findHolder,
   findNode,
+  groupNode,
   holdsBlocks,
   listSlot,
+  listsOf,
   slotsOf,
   withoutSlots,
+  type NodeSlot,
   type Shows,
   type Source
 } from './tree.js';
@@ -368,5 +373,164 @@ describe('holdsBlocks', () => {
     expect(holdsBlocks(later.get.fields, blockOf('later', { hidden: [blockOf('note')] }))).toBe(
       true
     );
+  });
+});
+
+/** A render nothing draws here: only its presence counts. */
+const Render = (() => {}) as unknown as Component<GroupRenderProps>;
+
+// A page: a group with a render in a tab, holding a list and a list in a tab of its own; a list;
+// a group without a render; a group with a render hidden by its condition; and a block whose
+// group has a render too deep to be used.
+const tiles = blocks('tiles', [note]);
+const extras = blocks('extras', [note]);
+const hero = group('hero')
+  .fields(text('title'), tiles, tabs(tab('more').fields(extras)))
+  .render(Render);
+const quote = block('quote').fields(
+  text('text'),
+  group('source').fields(text('author')).render(Render)
+);
+const later = group('later')
+  .fields(text('title'))
+  .render(Render)
+  .condition(() => false);
+const pageSections = blocks('sections', [note, quote]);
+const pageFields = [
+  text('title'),
+  tabs(tab('layout').fields(hero, pageSections)),
+  group('meta').fields(blocks('gallery', [note])),
+  later
+];
+const pageDoc = {
+  title: 'Home',
+  layout: {
+    hero: { title: 'Hi', tiles: [blockOf('note')] },
+    sections: [{ ...blockOf('quote'), source: { author: 'Ann' } }]
+  },
+  meta: { gallery: [] }
+};
+/** The form shows every field but `later`, as its condition says. */
+const showsAll: Shows = (field) => field.name !== 'later';
+const page: Source = { fields: pageFields, doc: pageDoc, shows: showsAll };
+
+describe('the slots of the document', () => {
+  it('are its lists and its groups with a render, in config order, through its tabs', () => {
+    const slots = slotsOf(pageFields, '', showsAll);
+
+    expect(slots.map((slot) => [slot.kind, slot.path])).toEqual([
+      ['node', 'layout.hero'],
+      ['list', 'layout.sections']
+    ]);
+    expect(slots[0]).toEqual({
+      kind: 'node',
+      path: 'layout.hero',
+      name: 'layout.hero',
+      label: 'Hero',
+      builder: hero
+    });
+  });
+
+  it('leave a group without a render whole, its lists included', () => {
+    const paths = slotsOf(pageFields, '', showsAll).map((slot) => slot.path);
+
+    expect(paths).not.toContain('meta');
+    expect(paths).not.toContain('meta.gallery');
+  });
+
+  it('leave out a group its condition hides', () => {
+    expect(slotsOf(pageFields, '', () => true).map((slot) => slot.path)).toContain('later');
+    expect(slotsOf(pageFields, '', showsAll).map((slot) => slot.path)).not.toContain('later');
+  });
+});
+
+describe('listsOf', () => {
+  it('keeps the lists of a holder, never a group: a render below the document is not read', () => {
+    expect(listsOf(quote.get.fields, 'layout.sections.0', () => true)).toEqual([]);
+    expect(slotsOf(quote.get.fields, 'layout.sections.0', () => true)).toHaveLength(1);
+  });
+});
+
+describe('groupNode', () => {
+  const heroSlot = slotsOf(pageFields, '', showsAll)[0] as NodeSlot;
+
+  it('is the group where the slot puts it, its object, its fields and its lists', () => {
+    const node = groupNode({ slot: heroSlot, doc: pageDoc, shows: showsAll, depth: 1 });
+
+    expect(node).toMatchObject({
+      kind: 'group',
+      path: 'layout.hero',
+      key: 'layout.hero',
+      title: 'Hero',
+      depth: 1,
+      builder: hero
+    });
+    expect(node.value).toBe(pageDoc.layout.hero);
+    expect(node.fields).toBe(hero.get.fields);
+    expect(node.slots.map((slot) => [slot.path, slot.name])).toEqual([
+      ['layout.hero.tiles', 'tiles'],
+      ['layout.hero.more.extras', 'more.extras']
+    ]);
+  });
+
+  it('holds `{}` while the document has no object for the group', () => {
+    expect(groupNode({ slot: heroSlot, doc: {}, shows: showsAll }).value).toEqual({});
+  });
+});
+
+describe('findNode, on a group', () => {
+  it('is the group with a render placed in the document or in a tab', () => {
+    expect(findNode(page, 'layout.hero')).toMatchObject({ kind: 'group', path: 'layout.hero' });
+  });
+
+  it('reads the place in the config, not the condition', () => {
+    expect(findNode(page, 'later')).toMatchObject({ kind: 'group', path: 'later' });
+  });
+
+  it('is nothing for a group without a render, one deeper, a list, or the document', () => {
+    expect(findNode(page, 'meta')).toBeNull();
+    expect(findNode(page, 'layout.sections.0.source')).toBeNull();
+    expect(findNode(page, 'layout.sections')).toBeNull();
+    expect(findNode(page, '')).toBeNull();
+  });
+});
+
+describe('findHolder, with groups', () => {
+  it('is the group for a list it holds, in its own fields or in a tab', () => {
+    expect(findHolder(page, 'layout.hero.tiles')?.path).toBe('layout.hero');
+    expect(findHolder(page, 'layout.hero.more.extras')?.path).toBe('layout.hero');
+  });
+
+  it('is nothing for a list in a group without a render', () => {
+    expect(findHolder(page, 'meta.gallery')).toBeNull();
+  });
+
+  it('is the block for a list in a block of the group', () => {
+    const grids: Source = {
+      fields: [
+        group('hero')
+          .fields(blocks('tiles', [grid]))
+          .render(Render)
+      ],
+      doc: { hero: { tiles: [{ ...blockOf('grid'), items: [] }] } },
+      shows: () => true
+    };
+
+    expect(findHolder(grids, 'hero.tiles.0.items')?.path).toBe('hero.tiles.0');
+  });
+});
+
+describe('blockNode, holding a group with a render', () => {
+  it('has no slot for it: the render is too deep', () => {
+    const node = blockNode({
+      list: 'layout.sections',
+      index: 0,
+      block: blockOf('quote'),
+      builder: pageSections,
+      shows: () => true
+    });
+
+    expect(node.slots).toEqual([]);
+    expect(findHolder(page, 'layout.sections.0.source')).toBeNull();
   });
 });

@@ -18,11 +18,11 @@
 
   const focus = getBlocksFocusContext()!;
   const locale = getLocaleContext();
-  const config = $derived(node.config);
-  const Render = $derived(config?.render);
+  /** A block's type; a group has none. */
+  const config = $derived(node.kind === 'block' ? node.config : undefined);
 
   /**
-   * A click selects the block, shows its fields, and stops there; a link inside a render does not
+   * A click selects the node, shows its fields, and stops there; a link inside a render does not
    * navigate.
    */
   function select(event: MouseEvent) {
@@ -59,14 +59,16 @@
 {/snippet}
 
 <!--
-  One block: a wrapper that selects it, its bar above while it is selected alone, then its render.
-  A render receives the block's nested lists as `children` and draws them where they go; a block
-  without a render is a row with them under it.
+  One node: a wrapper that selects it, a block's bar above while it is selected alone, then its
+  render. A render receives the node's nested lists as `children` and draws them where they go; a
+  block without a render is a row with them under it. A group is never a child of a list: it does
+  not drag, and has no bar.
 -->
 <div
   class="rz-renders__item"
   data-path={node.path}
-  data-type={node.value.type}
+  data-type={node.kind === 'block' ? node.value.type : undefined}
+  data-kind={node.kind === 'group' ? 'group' : undefined}
   data-selected={focus.isSelected(node.path) ? '' : undefined}
   role="button"
   tabindex="0"
@@ -78,7 +80,7 @@
     }
   }}
 >
-  {#if controlled && !focus.isNarrowed(node.path) && config?.controls !== false}
+  {#if node.kind === 'block' && controlled && !focus.isNarrowed(node.path) && config?.controls !== false}
     <!-- Above it: move, duplicate, remove. A click on the block already opens its fields. -->
     <div class="rz-renders__toolbar">
       <button
@@ -129,12 +131,28 @@
       </button>
     </div>
   {/if}
-  {#if config?.render}
+  {#if node.kind === 'block' && config?.render}
+    {@const Render = config.render}
     <svelte:boundary>
       <Render
         block={node.value}
         path={node.path}
         fields={config.fields}
+        {form}
+        locale={locale.code}
+        children={nested}
+      />
+      {#snippet failed(error)}
+        <DefaultRender {node} {error} children={nested} />
+      {/snippet}
+    </svelte:boundary>
+  {:else if node.kind === 'group' && node.builder.get.render}
+    {@const Render = node.builder.get.render}
+    <svelte:boundary>
+      <Render
+        group={node.value}
+        path={node.path}
+        fields={node.fields}
         {form}
         locale={locale.code}
         children={nested}

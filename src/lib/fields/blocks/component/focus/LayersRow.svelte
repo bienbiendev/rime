@@ -28,8 +28,16 @@
   );
 </script>
 
-<!-- One block's row, then the lists it holds, each under its name when there are several. -->
-<li class="rz-layers__item" data-type={node.value.type} data-path={node.path}>
+<!--
+  One node's row, then the lists it holds, each under its name when there are several. A group's
+  row has no grip: it does not drag.
+-->
+<li
+  class="rz-layers__item"
+  data-type={node.kind === 'block' ? node.value.type : undefined}
+  data-kind={node.kind === 'group' ? 'group' : undefined}
+  data-path={node.path}
+>
   <div
     class="rz-layers__row"
     class:rz-layers__row--selected={focus.isSelected(node.path)}
@@ -44,7 +52,9 @@
       }
     }}
   >
-    <span class="rz-layers__grip" aria-hidden="true"><GripVertical size={12} /></span>
+    {#if node.kind === 'block'}
+      <span class="rz-layers__grip" aria-hidden="true"><GripVertical size={12} /></span>
+    {/if}
     {#if node.slots.length}
       <button
         type="button"
@@ -139,6 +149,11 @@
     @mixin font-medium;
     background-color: var(--rz-bg-active);
     color: var(--rz-fg);
+  }
+
+  /* A group's row selects, and does not drag. */
+  .rz-layers__item[data-kind='group'] > .rz-layers__row {
+    cursor: pointer;
   }
 
   /* Says the row drags; the whole row does. */

@@ -26,6 +26,7 @@ import Newspaper from '@lucide/svelte/icons/newspaper';
 import ReceiptText from '@lucide/svelte/icons/receipt-text';
 import Settings2 from '@lucide/svelte/icons/settings-2';
 import Text from '@lucide/svelte/icons/text';
+import Social from './renders/Social.svelte';
 
 /****************************************************
 /* Settings
@@ -81,7 +82,9 @@ const Informations = Area.create('infos', {
     richText('about').localized(),
     text('email').required(),
     text('instagram'),
-    link('legals').localized()
+    link('legals').localized(),
+    // A card that opens focus mode in the panel; in live edit, a group that unfolds inline
+    group('social').fields(text('handle')).render(Social)
   ],
   access: {
     read: () => true

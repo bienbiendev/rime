@@ -14,7 +14,7 @@ export type { ComboBoxField } from './combobox/index.js';
 export type { ComponentField } from './component/index.js';
 export type { DateField } from './date/index.js';
 export type { EmailField } from './email/index.js';
-export type { GroupField } from './group/index.js';
+export type { GroupField, GroupRenderProps } from './group/index.js';
 export type { LinkField } from './link/index.js';
 export type { NumberField } from './number/index.js';
 export type { RadioField } from './radio/index.js';

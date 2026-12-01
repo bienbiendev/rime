@@ -945,7 +945,10 @@ test('"Open the editor" on a list in a group of a block opens that list alone', 
   await expect(crumbs.getByRole('button', { name: 'Shelf', exact: true })).toBeVisible();
 });
 
-/** The first-level lists of `pages`, in config order: the stage of the document. */
+/**
+ * The first-level lists of `pages`, in config order, each under its label on the document's
+ * stage. The banner before them, a group, has no label.
+ */
 const DOCUMENT_LISTS = ['Sections', 'Extras', 'Plain', 'Twins', 'Layout'];
 
 test('"Open the editor" in the header opens the document: its lists under their labels, a block drags from one to another', async ({
@@ -973,7 +976,8 @@ test('"Open the editor" in the header opens the document: its lists under their 
   // The title is the root of the layers and the last crumb, with no count after it.
   await expect(page.locator('.rz-layers__root-title')).toHaveText('Focus mode');
   await expect(page.locator('.rz-layers__child-label')).toHaveText(DOCUMENT_LISTS);
-  await expect(rows(page)).toHaveCount(4);
+  // The banner's row, then the four of the sections.
+  await expect(rows(page)).toHaveCount(5);
   const crumbs = focus.locator('.rz-blocks-focus__crumbs');
   await expect(crumbs.locator('.rz-blocks-focus__crumb--current')).toHaveText('Focus mode');
   await expect(crumbs.locator('button')).toHaveCount(0);
@@ -1066,6 +1070,308 @@ test('On the document, each list has an add under it that adds to it, and / adds
   await expect(dialog(page).locator('.rz-block-tile')).toHaveCount(5);
   await dialog(page).locator('.rz-block-tile', { hasText: 'Paragraph' }).click();
   await expect(listOf('sections').locator(':scope > .rz-renders__item')).toHaveCount(4);
+});
+
+/**
+ * The `banner` group of `pages` has a render: its heading edited in place, its `tiles` placed by
+ * `children('tiles')`, its `wide` in the inspector. It is a piece of the document's stage.
+ */
+async function createBannerPage(request: APIRequestContext, banner: object = {}) {
+  const response = await request.post(`${API_BASE_URL}/pages`, {
+    headers: await signInSuperAdmin(request),
+    data: { title: 'Banner page', banner: { heading: 'Hi', ...banner } }
+  });
+  expect(response.status()).toBe(200);
+  return (await response.json()).doc.id as string;
+}
+
+async function readBanner(page: Page, docId: string) {
+  const response = await page.request.get(`${API_BASE_URL}/pages/${docId}`);
+  expect(response.status()).toBe(200);
+  return (await response.json()).doc.banner as any;
+}
+
+/** The banner on the stage: a node out of any list. */
+const bannerOnStage = (page: Page) =>
+  page.locator('.rz-blocks-focus__renders > .rz-renders__item[data-kind="group"]');
+
+/** The banner's card in the form. */
+const bannerCard = (page: Page) =>
+  page.locator('.rz-group-field__wrapper', { has: page.locator('[data-focus-open="banner"]') });
+
+test('A group with a render is a card of its values that opens the document, the group selected', async ({
+  page,
+  request
+}) => {
+  const docId = await createBannerPage(request);
+  await loginAs(page, ADMIN_EMAIL, PASSWORD);
+  await page.goto(panelUrl('pages', docId));
+
+  // The card: its name, the way in where the chevron is, the rows of its values; not the render.
+  const card = bannerCard(page);
+  const head = card.locator('.rz-group-field__trigger');
+  await expect(head).toContainText('Banner');
+  await expect(head).not.toHaveAttribute('aria-expanded');
+  await expect(
+    card.locator('.rz-render-fields-preview__row', { hasText: 'Heading' })
+  ).toContainText('Hi');
+  await expect(page.locator('.site-banner')).toHaveCount(0);
+
+  // It never unfolds: a click opens the document's stage, the banner selected, its fields shown.
+  await head.click();
+  const focus = page.locator('.rz-blocks-focus');
+  const panel = focus.locator('.rz-blocks-focus__panel');
+  await expect(focus).toBeVisible();
+  await expect(page).toHaveURL(/[?&]focus=(&|$)/);
+  const banner = bannerOnStage(page);
+  await expect(banner).toHaveAttribute('data-path', 'banner');
+  await expect(banner).toHaveAttribute('data-selected', '');
+  await expect(banner.locator('.site-banner__heading')).toHaveText('Hi');
+  await expect(panel.getByRole('tab', { name: 'Inspector' })).toHaveAttribute(
+    'data-state',
+    'active'
+  );
+  await expect(panel.locator('input[name="banner.heading"]')).toHaveValue('Hi');
+
+  // Closed, the card is the same: its preview, no field. A click on the preview opens it too.
+  await focus
+    .locator('.rz-blocks-focus__header-actions')
+    .getByRole('button', { name: 'Close' })
+    .click();
+  await expect(focus).toHaveCount(0);
+  await expect(card.locator('input[name="banner.heading"]')).toHaveCount(0);
+  await card.locator('.rz-group-field__preview').click();
+  await expect(bannerOnStage(page)).toHaveAttribute('data-selected', '');
+});
+
+test('The banner is edited in its render and in the inspector, each showing the other', async ({
+  page,
+  request
+}) => {
+  const docId = await createBannerPage(request);
+  await loginAs(page, ADMIN_EMAIL, PASSWORD);
+  await page.goto(`${panelUrl('pages', docId)}?focus=`);
+
+  const panel = page.locator('.rz-blocks-focus__panel');
+  const banner = bannerOnStage(page);
+  const heading = banner.locator('.site-banner__heading');
+  const input = panel.locator('input[name="banner.heading"]');
+
+  // Typed in the render, it shows in the inspector.
+  await heading.click();
+  await expect(banner).toHaveAttribute('data-selected', '');
+  await page.keyboard.press('End');
+  await page.keyboard.type(' there');
+  await expect(input).toHaveValue('Hi there');
+
+  // Typed in the inspector, it shows in the render; so does the toggle.
+  await input.click();
+  await page.keyboard.press('End');
+  await page.keyboard.type('!');
+  await expect(heading).toHaveText('Hi there!');
+  await expect(banner.locator('.site-banner__wide')).toHaveCount(0);
+  await panel.locator('fieldset[data-path="banner.wide"] .rz-switch').click();
+  await expect(banner.locator('.site-banner__wide')).toBeVisible();
+
+  await save(page);
+  await expect
+    .poll(async () => {
+      const saved = await readBanner(page, docId);
+      return [saved.heading, saved.wide];
+    })
+    .toEqual(['Hi there!', true]);
+});
+
+test('The banner places its list, adds to it, keeps its other fields in the inspector, and never moves', async ({
+  page,
+  request
+}) => {
+  const docId = await createBannerPage(request, { tiles: [{ type: 'note', text: 'T1' }] });
+  await loginAs(page, ADMIN_EMAIL, PASSWORD);
+  await page.goto(`${panelUrl('pages', docId)}?focus=`);
+
+  const focus = page.locator('.rz-blocks-focus');
+  const panel = focus.locator('.rz-blocks-focus__panel');
+  const banner = bannerOnStage(page);
+  const tiles = banner.locator('.site-banner__tiles');
+  const tileItems = tiles.locator(':scope > .rz-renders__item');
+
+  // The render places the tiles where it says. In the layers, the banner is a row with no grip,
+  // outside the sortable lists, its tile under it.
+  await expect(tiles).toHaveAttribute('data-list', 'banner.tiles');
+  await expect(tileItems).toHaveCount(1);
+  const bannerRow = page.locator('.rz-layers__item[data-kind="group"] > .rz-layers__row');
+  await expect(bannerRow).toContainText('Banner');
+  await expect(bannerRow.locator('.rz-layers__grip')).toHaveCount(0);
+  await expect(page.locator('.rz-layers__list > .rz-layers__item[data-kind="group"]')).toHaveCount(
+    0
+  );
+  await expect(
+    page.locator('.rz-layers__list[data-list="banner.tiles"] > .rz-layers__item')
+  ).toHaveCount(1);
+
+  // Selected: no bar, its fields without its list, and a + after its tiles. Tiles take notes
+  // only: the + adds one at once.
+  await banner.click({ position: { x: 4, y: 4 } });
+  await expect(banner).toHaveAttribute('data-selected', '');
+  await expect(banner.locator(':scope > .rz-renders__toolbar')).toHaveCount(0);
+  await expect(panel.locator('input[name="banner.heading"]')).toHaveValue('Hi');
+  await expect(panel.locator('fieldset[data-path="banner.wide"]')).toHaveCount(1);
+  await expect(panel.locator('.rz-field-blocks')).toHaveCount(0);
+  await tiles.locator(':scope > .rz-renders__add').click();
+  await expect(tileItems).toHaveCount(2);
+  await expect(panel.locator('.rz-inspector__list')).toHaveCount(0);
+
+  // The banner selected again: / adds to its first list, its tiles.
+  await banner.click({ position: { x: 4, y: 4 } });
+  await expect(panel.locator('.rz-inspector__list')).toHaveText(/Tiles\s*2 blocks/);
+  await page.keyboard.press('/');
+  await expect(tileItems).toHaveCount(3);
+
+  // Backspace leaves the banner where it is, and asks nothing.
+  await banner.click({ position: { x: 4, y: 4 } });
+  await page.keyboard.press('Backspace');
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(banner).toHaveCount(1);
+  await expect(tileItems).toHaveCount(3);
+
+  // ⌘K offers it no block operation, only the folds, and goes to it.
+  await page.keyboard.press('Control+k');
+  await expect(dialog(page)).toBeVisible();
+  await expect(
+    dialog(page)
+      .locator('.rz-command-group', {
+        has: page.locator('.rz-command-group__heading', { hasText: /^Block$/ })
+      })
+      .locator('.rz-command-palette__label')
+  ).toHaveText(['Collapse all', 'Expand all']);
+  const goTo = dialog(page)
+    .locator('.rz-command-group', {
+      has: page.locator('.rz-command-group__heading', { hasText: 'Go to' })
+    })
+    .locator('.rz-command-palette__item', {
+      has: page.locator('.rz-command-palette__label', { hasText: /^Banner$/ })
+    });
+  await expect(goTo).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(dialog(page)).toHaveCount(0);
+
+  await save(page);
+  await expect.poll(async () => (await readBanner(page, docId)).tiles.length).toBe(3);
+});
+
+test('?focus= on the banner narrows to it, Escape goes to the document, and its list names it in the crumbs', async ({
+  page,
+  request
+}) => {
+  const docId = await createBannerPage(request, { tiles: [{ type: 'note', text: 'T1' }] });
+  await loginAs(page, ADMIN_EMAIL, PASSWORD);
+  await page.goto(`${panelUrl('pages', docId)}?focus=banner`);
+
+  const focus = page.locator('.rz-blocks-focus');
+  const panel = focus.locator('.rz-blocks-focus__panel');
+  const renders = focus.locator('.rz-blocks-focus__renders');
+  const crumbs = focus.locator('.rz-blocks-focus__crumbs');
+
+  // The banner alone, selected, its fields in the panel; its tile is the one row.
+  await expect(bannerOnStage(page)).toHaveAttribute('data-selected', '');
+  await expect(renders.locator(':scope > .rz-renders')).toHaveCount(0);
+  await expect(page.locator('.rz-layers__root-title')).toHaveText('Banner');
+  await expect(rows(page)).toHaveCount(1);
+  await expect(crumbs.locator('.rz-blocks-focus__crumb--current')).toContainText('Banner');
+  await expect(panel.locator('input[name="banner.heading"]')).toHaveValue('Hi');
+
+  // Escape clears the selection, then goes to the document's stage.
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await expect(page).toHaveURL(/[?&]focus=(&|$)/);
+  await expect(renders.locator(':scope > .rz-renders')).toHaveCount(5);
+  await expect(bannerOnStage(page)).toHaveCount(1);
+
+  // The banner's list opened alone: Focus mode › Banner › Tiles, and Banner narrows to it.
+  await page.goto(`${panelUrl('pages', docId)}?focus=banner.tiles`);
+  await expect(renders.locator(':scope > .rz-renders')).toHaveAttribute(
+    'data-list',
+    'banner.tiles'
+  );
+  await expect(crumbs.locator('.rz-blocks-focus__crumb--current')).toContainText('Tiles');
+  await expect(page.locator('.rz-layers__root-title')).toHaveText('Banner');
+  await crumbs.getByRole('button', { name: 'Banner', exact: true }).click();
+  await expect(page).toHaveURL(/[?&]focus=banner(&|$)/);
+  await expect(bannerOnStage(page)).toHaveAttribute('data-selected', '');
+});
+
+test('A required field of the banner left empty marks its card invalid', async ({
+  page,
+  request
+}) => {
+  const docId = await createBannerPage(request);
+  await loginAs(page, ADMIN_EMAIL, PASSWORD);
+  await page.goto(`${panelUrl('pages', docId)}?focus=`);
+
+  const focus = page.locator('.rz-blocks-focus');
+  await bannerOnStage(page).click({ position: { x: 4, y: 4 } });
+  const input = focus.locator('.rz-blocks-focus__panel input[name="banner.heading"]');
+  await input.fill('');
+  await input.blur();
+
+  // The save is held; in the form, the card carries the mark its fields would.
+  await expect(focus.locator('button[type="submit"]').first()).toBeDisabled();
+  await focus
+    .locator('.rz-blocks-focus__header-actions')
+    .getByRole('button', { name: 'Close' })
+    .click();
+  await expect(focus).toHaveCount(0);
+  await expect(bannerCard(page)).toHaveClass(/rz-group-field__wrapper--invalid/);
+});
+
+test('A render on a group inside a block is not used, and says so; the banner hidden by its condition says nothing', async ({
+  page,
+  request
+}) => {
+  const warnings: string[] = [];
+  page.on('console', (message) => {
+    if (message.type() === 'warning') warnings.push(message.text());
+  });
+  const notUsed = (path: string) =>
+    `group at ${path}: render() is not used. Focus mode draws a group placed in the document or in a tab.`;
+
+  // A homepage hides the banner, as it hides the slug.
+  const response = await request.post(`${API_BASE_URL}/pages`, {
+    headers: await signInSuperAdmin(request),
+    data: {
+      title: 'Home with a quote',
+      isHome: true,
+      plain: [{ type: 'quote', text: 'Hello', source: { author: 'Ann' } }]
+    }
+  });
+  expect(response.status()).toBe(200);
+  const docId = (await response.json()).doc.id as string;
+  await loginAs(page, ADMIN_EMAIL, PASSWORD);
+
+  // The banner's card is in the form, hidden.
+  await page.goto(panelUrl('pages', docId));
+  await expect(page.locator('[data-focus-open="banner"]')).toBeHidden();
+
+  // The quote's source unfolds in the inspector, as a group of the form; it is no row.
+  await page.goto(`${panelUrl('pages', docId)}?focus=plain`);
+  const focus = page.locator('.rz-blocks-focus');
+  await focus.locator('.rz-blocks-focus__renders > .rz-renders > .rz-renders__item').click();
+  const source = focus
+    .locator('.rz-blocks-focus__panel .rz-group-field__trigger')
+    .filter({ hasText: 'Source' });
+  await expect(source).toHaveAttribute('aria-expanded', 'false');
+  await expect(rows(page)).toHaveCount(1);
+  await source.click();
+  await expect(focus.locator('input[name="plain.0.source.author"]')).toHaveValue('Ann');
+  await expect(focus.locator('.site-source')).toHaveCount(0);
+
+  await expect
+    .poll(() => warnings.filter((text) => text === notUsed('plain.0.source')))
+    .toHaveLength(1);
+  expect(
+    warnings.filter((text) => text.includes('render() is not used') && text.includes('banner'))
+  ).toEqual([]);
 });
 
 test('The list in the document adds, duplicates, moves and deletes its blocks', async ({

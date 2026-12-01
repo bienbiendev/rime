@@ -3,6 +3,7 @@ import { getFieldAtPath } from '#lib/core/fields/util.js';
 import { walkValues } from '#lib/core/fields/walk.js';
 import type { GenericBlock } from '#lib/core/prototype/types.js';
 import type { BlocksBuilder, BlocksFieldBlock } from '#lib/fields/blocks/index.js';
+import type { GroupFieldBuilder } from '#lib/fields/group/index.js';
 import { repeatableTitle } from '#lib/fields/repeatable.js';
 import type { TabsBuilder } from '#lib/fields/tabs/index.js';
 import { blockPath, parseBlockPath, withBlockTypes } from '#lib/panel/context/blocks-ops.js';
@@ -14,23 +15,26 @@ import type { Component } from 'svelte';
 
 /**
  * The tree focus mode shows, read off the config and the document. A node is a piece on the
- * stage; a slot is what its holder shows, in config order.
+ * stage: a block, or a group with a render placed in the document or in a tab. A slot is what its
+ * holder shows, in config order: the document shows its lists and those groups, a node its lists.
  *
  * ```
  * sections            a list: a blocks field
  * sections.1          a node: the grid block there
  * sections.1.items    a slot of the grid: a list it holds
+ * hero                a node: the group, a slot of the document
+ * hero.cards          a slot of the group: a list it holds
  * ```
  */
 
 type Base = {
-  /** `sections.0` */
+  /** `sections.0`, `layout.hero` */
   path: string;
-  /** What a list keys it by: the block's id. */
+  /** What a list keys it by: the block's id, or the path of a group, which never moves. */
   key: string;
   title: string;
   icon?: Component<IconProps>;
-  /** The block. */
+  /** The block, or the group's object. */
   value: Dic;
   fields: FieldBuilder[];
   /** The lists it holds. */
@@ -47,14 +51,18 @@ export type BlockNode = Base & {
   config: BlocksFieldBlock | undefined;
 };
 
-export type FocusNode = BlockNode;
+export type GroupNode = Base & { kind: 'group'; builder: GroupFieldBuilder };
+
+export type FocusNode = BlockNode | GroupNode;
 
 /** `name` is the path from the holder: `items`, or `more.items` through a tab. */
 type Slot = { path: string; name: string; label: string };
 
 export type ListSlot = Slot & { kind: 'list'; builder: BlocksBuilder };
 
-export type FocusSlot = ListSlot;
+export type NodeSlot = Slot & { kind: 'node'; builder: GroupFieldBuilder };
+
+export type FocusSlot = ListSlot | NodeSlot;
 
 /** Whether the form shows the field at `path`: its condition holds, and the user may read it. */
 export type Shows = (field: FormFieldBuilder, path: string) => boolean;
@@ -64,6 +72,11 @@ export type Source = { fields: FieldBuilder[]; doc: Dic; shows: Shows };
 
 const isBlocks = (field: FieldBuilder): field is BlocksBuilder => field.type === 'blocks';
 const isTabs = (field: FieldBuilder): field is TabsBuilder => field.type === 'tabs';
+const isGroup = (field: FieldBuilder): field is GroupFieldBuilder => field.type === 'group';
+const isList = (slot: FocusSlot): slot is ListSlot => slot.kind === 'list';
+
+/** Every field shows: a node's place in the config is read with it. */
+const always: Shows = () => true;
 
 /** `('sections.1', 'items')` -> `sections.1.items`; an empty part adds nothing. */
 const join = (...parts: string[]) => parts.filter(Boolean).join('.');
@@ -83,19 +96,20 @@ export const listSlot = (
 ): ListSlot => ({ kind: 'list', path, name, label: builder.get.label, builder });
 
 /**
- * The slots of a holder at `path`: the blocks fields among `fields` and among the fields of its
- * tabs, in config order. A group and a tree are not entered, and a field `shows` refuses is left
- * out.
+ * The slots of a holder at `path`, in config order, among `fields` and the fields of its tabs:
+ * the blocks fields, and the groups that have a render. A group and a tree are not entered, and a
+ * field `shows` refuses is left out. The document keeps every slot; a node keeps its lists only,
+ * `listsOf`.
  *
  * ```ts
- * // block('hero').fields(
- * //   blocks('items', […]),
- * //   tabs(tab('more').fields(blocks('cards', […]))),
- * //   group('extra').fields(blocks('notes', […]))
- * // )
- * slotsOf(hero.fields, 'sections.1', shows)
- * // [ { kind: 'list', path: 'sections.1.items',      name: 'items',      label: 'Items', builder },
- * //   { kind: 'list', path: 'sections.1.more.cards', name: 'more.cards', label: 'Cards', builder } ]
+ * // tabs(tab('layout').fields(
+ * //   group('hero').fields(…).render(HeroRender),
+ * //   blocks('sections', […]),
+ * //   group('footer').fields(blocks('columns', […]))
+ * // ))
+ * slotsOf(pages.fields, '', shows)
+ * // [ { kind: 'node', path: 'layout.hero',     name: 'layout.hero',     label: 'Hero', … },
+ * //   { kind: 'list', path: 'layout.sections', name: 'layout.sections', label: 'Sections', … } ]
  * ```
  */
 export function slotsOf(fields: FieldBuilder[], path: string, shows: Shows): FocusSlot[] {
@@ -110,12 +124,30 @@ export function slotsOf(fields: FieldBuilder[], path: string, shows: Shows): Foc
         const name = join(prefix, field.name);
         const at = join(path, name);
         if (shows(field, at)) slots.push(listSlot(field, at, name));
+      } else if (isGroup(field) && field.get.render) {
+        const name = join(prefix, field.name);
+        const at = join(path, name);
+        if (shows(field, at)) {
+          slots.push({ kind: 'node', path: at, name, label: field.get.label, builder: field });
+        }
       }
     }
   };
   visit(fields, '');
   return slots;
 }
+
+/**
+ * The lists among the slots of a holder: what a node shows. A group's render is not read below
+ * the document.
+ *
+ * ```ts
+ * // block('hero').fields(blocks('items', […]), group('source').fields(…).render(SourceRender))
+ * listsOf(hero.fields, 'sections.1', shows) // [ { kind: 'list', path: 'sections.1.items', … } ]
+ * ```
+ */
+export const listsOf = (fields: FieldBuilder[], path: string, shows: Shows): ListSlot[] =>
+  slotsOf(fields, path, shows).filter(isList);
 
 /**
  * The block at `index` of `list` as a node, with the lists it holds. `builder` is the blocks
@@ -158,11 +190,45 @@ export function blockNode({
     icon: config?.icon,
     value: block,
     fields,
-    slots: slotsOf(fields, path, shows),
+    slots: listsOf(fields, path, shows),
     depth,
     list,
     index,
     config
+  };
+}
+
+/**
+ * A group with a render as a node, at the place `slot` gives it: its object in the document, `{}`
+ * while there is none, and the lists it holds. `depth` is the layers' indent.
+ *
+ * ```ts
+ * groupNode({ slot: heroSlot, doc, shows })
+ * // { kind: 'group', path: 'layout.hero', title: 'Hero', value: { title: 'Hi' }, slots: […], … }
+ * ```
+ */
+export function groupNode({
+  slot,
+  doc,
+  shows,
+  depth = 0
+}: {
+  slot: NodeSlot;
+  doc: Dic;
+  shows: Shows;
+  depth?: number;
+}): GroupNode {
+  const fields = slot.builder.get.fields;
+  return {
+    kind: 'group',
+    path: slot.path,
+    key: slot.path,
+    title: slot.label,
+    value: getValueAtPath<Dic>(slot.path, doc) ?? {},
+    fields,
+    slots: listsOf(fields, slot.path, shows),
+    depth,
+    builder: slot.builder
   };
 }
 
@@ -173,17 +239,22 @@ function listBuilder(fields: FieldBuilder[], doc: Dic, list: string) {
 }
 
 /**
- * The block at `path` as a node, or nothing: a path that does not end on the index of a block in
- * a blocks list.
+ * The node at `path`, or nothing: the block at the index of a blocks list the path ends on, or
+ * the group with a render placed there in the document or in a tab. A group is read off its place
+ * in the config, whether its condition shows it or not.
  *
  * ```ts
- * findNode(source, 'sections.1') // the grid there
- * findNode(source, 'sections')   // null: a list
- * findNode(source, 'links.0')    // null: a tree item
+ * findNode(source, 'sections.1')  // the grid there
+ * findNode(source, 'layout.hero') // the group hero, in the tab layout
+ * findNode(source, 'sections')    // null: a list
+ * findNode(source, 'links.0')     // null: a tree item
  * ```
  */
-export function findNode({ fields, doc, shows }: Source, path: string): BlockNode | null {
-  if (!/\.\d+$/.test(path)) return null;
+export function findNode({ fields, doc, shows }: Source, path: string): FocusNode | null {
+  if (!/\.\d+$/.test(path)) {
+    const slot = slotsOf(fields, '', always).find((candidate) => candidate.path === path);
+    return slot?.kind === 'node' ? groupNode({ slot, doc, shows }) : null;
+  }
   const { list, index } = parseBlockPath(path);
   const builder = listBuilder(fields, doc, list);
   const block = getValueAtPath<GenericBlock[]>(list, doc)?.[index];
@@ -191,22 +262,23 @@ export function findNode({ fields, doc, shows }: Source, path: string): BlockNod
 }
 
 /**
- * The block that has `list` as a slot, or nothing: a list of the document, or one behind a
- * group, a tree item or a condition.
+ * The node that has `list` as a slot, or nothing: a list of the document, or one behind a group
+ * without a render, a tree item or a condition. The innermost node on the way decides.
  *
  * ```ts
  * findHolder(source, 'sections.1.items')       // the block at sections.1
  * findHolder(source, 'sections.1.more.cards')  // the same block: `more` is a tab
- * findHolder(source, 'sections.1.extra.cards') // null: `extra` is a group
+ * findHolder(source, 'sections.1.extra.cards') // null: `extra` is a group of the block
+ * findHolder(source, 'layout.hero.cards')      // the group hero
  * ```
  */
-export function findHolder(source: Source, list: string): BlockNode | null {
+export function findHolder(source: Source, list: string): FocusNode | null {
   const parts = list.split('.');
-  // The last index on the way names the block the list sits in.
-  const last = parts.findLastIndex((part) => /^\d+$/.test(part));
-  if (last === -1) return null;
-  const node = findNode(source, parts.slice(0, last + 1).join('.'));
-  return node?.slots.some((slot) => slot.path === list) ? node : null;
+  for (let end = parts.length - 1; end > 0; end--) {
+    const node = findNode(source, parts.slice(0, end).join('.'));
+    if (node) return node.slots.some((slot) => slot.path === list) ? node : null;
+  }
+  return null;
 }
 
 /**

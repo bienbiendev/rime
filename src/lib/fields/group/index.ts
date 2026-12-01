@@ -7,7 +7,9 @@ import { joinMemberTypes } from '#lib/util/string.js';
 import { FormFieldBuilder } from '#lib/core/fields/builders/form-field-builder.js';
 import { localizeFields } from '#lib/core/fields/localize.js';
 import type { Field, FieldsPreviewProps, FormField } from '#lib/fields/types.js';
-import type { Component } from 'svelte';
+import type { DocumentFormContext } from '#lib/panel/context/documentForm.svelte.js';
+import type { Dic } from '#lib/util/types.js';
+import type { Component, Snippet } from 'svelte';
 import Group from './component/Group.svelte';
 
 /** Empty: no value, or an object with no key. */
@@ -48,6 +50,18 @@ export class GroupFieldBuilder extends FormFieldBuilder<GroupField> {
     return this;
   }
 
+  /**
+   * The component drawn for the group on the stage of focus mode. Only a group placed in the
+   * document or in a tab is drawn: deeper, in a block, a group or a tree item, the render is not
+   * used, and the console says so. In the form, the group is then a card that opens focus mode.
+   * @example
+   * group('hero').fields(text('title'), blocks('cards', [card])).render(HeroRender)
+   */
+  render(component: Component<GroupRenderProps>) {
+    this.field.render = component;
+    return this;
+  }
+
   /** The config as the panel and the server read it, its fields compiled too. */
   compile() {
     return { ...this.field, fields: this.field.fields.map((f) => f.compile()) };
@@ -81,4 +95,28 @@ export type GroupField = FormField & {
   label?: string;
   fields: FieldBuilder<Field>[];
   preview?: Component<FieldsPreviewProps>;
+  render?: Component<GroupRenderProps>;
+};
+
+/**
+ * What a group's render component receives: `BlockRenderProps`, with `group` where a block has
+ * `block`.
+ */
+export type GroupRenderProps = {
+  /** The group value, `{ title, image }`; `{}` while the document holds none. */
+  group: Dic;
+  /** `layout.hero` */
+  path: string;
+  /** The group's field builders, for `RenderFields` and the inline fields. */
+  fields: FieldBuilder<Field>[];
+  form: DocumentFormContext;
+  /** The locale the document is edited in, `undefined` without localization. */
+  locale: string | undefined;
+  /**
+   * The lists the group holds, drawn by name as a block's are: `children('cards')`, or
+   * `children('more.cards')` for a list in a tab of the group.
+   * @example
+   * {@render children?.('cards', { class: 'cards' })}
+   */
+  children?: Snippet<[name?: string, options?: { class?: string }]>;
 };

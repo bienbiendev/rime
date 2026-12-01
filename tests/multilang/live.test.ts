@@ -195,3 +195,25 @@ for (const slow of ['page', 'infos'] as const) {
     await expect(pageTabs).toBeVisible();
   });
 }
+
+/**
+ * `infos.social` has a render: in the panel, a card that opens focus mode. Live edit has no focus
+ * mode: there the group folds and unfolds as any group does.
+ */
+test('In live edit, a group with a render unfolds inline, and no focus mode opens', async ({
+  page
+}) => {
+  await loginAs(page, ADMIN_EMAIL, PASSWORD);
+  await page.goto(live);
+  await expect(page.locator('input[name="instagram"]')).toBeVisible();
+
+  const trigger = page.locator('.rz-group-field__trigger', { hasText: 'Social' });
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  await expect(trigger).not.toHaveAttribute('data-focus-open');
+
+  await trigger.click();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('input[name="social.handle"]')).toBeVisible();
+  await expect(page.locator('.rz-blocks-focus')).toHaveCount(0);
+  await expect(page).not.toHaveURL(/focus=/);
+});

@@ -36,9 +36,11 @@
 
   /**
    * The list on screen: the open one, or the one the narrowed block sits in. The document's stage
-   * has none.
+   * and a narrowed group have none.
    */
-  const stageList = $derived(focus.narrowed?.list ?? focus.path ?? '');
+  const stageList = $derived(
+    focus.narrowed?.kind === 'block' ? focus.narrowed.list : (focus.path ?? '')
+  );
   const builder = $derived(stageList ? form.blocks.builder(stageList) : undefined);
   /** The stage is the document's: its title is the last crumb, and no count follows it. */
   const onDocument = $derived(focus.path === '');
@@ -48,9 +50,12 @@
     return list ? (form.blocks.builder(list)?.get.blocks ?? []) : [];
   });
   const crumbs = $derived(focus.breadcrumb());
-  /** The open list's blocks, or those the narrowed block holds. */
+  /** The blocks of the lists on stage: the open list's, or those the narrowed node holds. */
   const count = $derived(
-    focus.stage.reduce((sum, slot) => sum + form.blocks.list(slot.path).length, 0)
+    focus.stage.reduce(
+      (sum, slot) => sum + (slot.kind === 'list' ? form.blocks.list(slot.path).length : 0),
+      0
+    )
   );
   const countLabel = $derived(
     count === 1 ? t__('fields.blocks_count', '1') : t__('fields.blocks_count|m|p', String(count))
@@ -88,11 +93,13 @@
     });
   });
 
-  // Arriving on a stage whose lists are empty: the types to add.
+  // Arriving on a stage whose lists are empty: the types to add. A card that opened focus on its
+  // group keeps the group's fields in the panel.
   $effect(() => {
     const opened = focus.path;
     untrack(() => {
-      if (opened !== null && !focus.locked && homeList && !count) focus.tab = 'add';
+      const picked = !focus.rootSelected && !focus.narrowed;
+      if (opened !== null && !focus.locked && homeList && !count && !picked) focus.tab = 'add';
     });
   });
 
@@ -122,13 +129,13 @@
 
   /**
    * Removes the selection, after asking when one of the selected blocks holds blocks, in any of
-   * its lists.
+   * its lists. A group is not removed, and does not ask.
    */
   function requestRemove() {
     if (!focus.selection.length || focus.locked) return;
     const holding = focus.selection.some((nodePath) => {
       const node = focus.nodeAt(nodePath);
-      return !!node && holdsBlocks(node.fields, node.value);
+      return node?.kind === 'block' && holdsBlocks(node.fields, node.value);
     });
     if (holding) {
       confirmRemove = true;
@@ -353,7 +360,7 @@
           {titleOrUntitled(form.title)}
         </button>
       {/if}
-      {#each crumbs as crumb, index (crumb.list + (crumb.block ?? ''))}
+      {#each crumbs as crumb, index (crumb.target + (crumb.selected ?? ''))}
         <span class="rz-blocks-focus__crumb-separator" aria-hidden="true">
           <ChevronRight size={12} />
         </span>
@@ -368,7 +375,7 @@
           <button
             type="button"
             class="rz-blocks-focus__crumb"
-            onclick={() => focus.open(crumb.list, crumb.block)}
+            onclick={() => focus.open(crumb.target, crumb.selected)}
           >
             {crumb.label}
           </button>
@@ -594,7 +601,9 @@
     min-height: 0;
   }
 
+  /* A list, a group, and an add, in the blocks' column. */
   .rz-blocks-focus__renders > :global(.rz-renders),
+  .rz-blocks-focus__renders > :global(.rz-renders__item),
   .rz-blocks-focus__renders > :global(.rz-stage-add) {
     max-width: var(--rz-document-width, 60rem);
     margin-inline: auto;
