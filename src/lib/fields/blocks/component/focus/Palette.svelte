@@ -12,7 +12,8 @@
   type Props = { form: DocumentFormContext };
   const { form }: Props = $props();
 
-  const focus = getBlocksFocusContext()!;
+  // svelte-ignore state_referenced_locally
+  const focus = getBlocksFocusContext(form)!;
   /** The block types of the list the next insert goes to. */
   const list = $derived(focus.insertList() ?? '');
   const types = $derived(list ? (form.blocks.builder(list)?.get.blocks ?? []) : []);

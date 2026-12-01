@@ -2,13 +2,15 @@
   import { t__ } from '#lib/core/i18n/index.js';
   import { Button } from '#lib/panel/components/ui/button/index.js';
   import Kbd from '#lib/panel/components/ui/kbd/Kbd.svelte';
+  import type { DocumentFormContext } from '#lib/panel/context/documentForm.svelte.js';
   import Plus from '@lucide/svelte/icons/plus';
   import { getBlocksFocusContext } from './focus.svelte.js';
 
-  type Props = { list: string };
-  const { list }: Props = $props();
+  type Props = { form: DocumentFormContext; list: string };
+  const { form, list }: Props = $props();
 
-  const focus = getBlocksFocusContext()!;
+  // svelte-ignore state_referenced_locally
+  const focus = getBlocksFocusContext(form)!;
 
   /** "Add a block or type $1", cut around the key. */
   const KEY = '\u0000';

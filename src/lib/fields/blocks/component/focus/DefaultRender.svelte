@@ -3,16 +3,16 @@
   import { capitalize } from '#lib/util/string.js';
   import ToyBrick from '@lucide/svelte/icons/toy-brick';
   import type { Snippet } from 'svelte';
-  import type { LayerRow } from './focus.svelte.js';
+  import type { FocusNode } from './tree.js';
 
-  type Props = { row: LayerRow; error?: unknown; children?: Snippet<[name?: string]> };
-  const { row, error, children }: Props = $props();
+  type Props = { node: FocusNode; error?: unknown; children?: Snippet<[name?: string]> };
+  const { node, error, children }: Props = $props();
 
-  const Icon = $derived(row.config?.icon ?? ToyBrick);
-  const label = $derived(row.config?.label || capitalize(row.block.type));
+  const Icon = $derived(node.icon ?? ToyBrick);
+  const label = $derived(node.config?.label || capitalize(node.value.type));
 
   $effect(() => {
-    if (error) console.error(`Render of block ${row.path} failed`, error);
+    if (error) console.error(`Render of block ${node.path} failed`, error);
   });
 </script>
 
@@ -23,15 +23,15 @@
 <div class="rz-default-render" data-error={error ? '' : undefined}>
   <p class="rz-default-render__row">
     <span class="rz-default-render__icon"><Icon size={14} /></span>
-    <span class="rz-default-render__title">{row.title}</span>
-    {#if row.title !== label}
+    <span class="rz-default-render__title">{node.title}</span>
+    {#if node.title !== label}
       <span class="rz-default-render__type">{label}</span>
     {/if}
     {#if error}
       <span class="rz-default-render__error">{t__('fields.render_failed')}</span>
     {/if}
   </p>
-  {#if row.children.length}
+  {#if node.slots.length}
     <div class="rz-default-render__children">{@render children?.()}</div>
   {/if}
 </div>

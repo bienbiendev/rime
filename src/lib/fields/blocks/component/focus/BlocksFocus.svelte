@@ -6,7 +6,6 @@
   import * as Dialog from '#lib/panel/components/ui/dialog/index.js';
   import * as Sheet from '#lib/panel/components/ui/sheet/index.js';
   import * as Tabs from '#lib/panel/components/ui/tabs/index.js';
-  import { parseBlockPath } from '#lib/panel/context/blocks-ops.js';
   import { useCommands } from '#lib/panel/context/commands.svelte.js';
   import type { DocumentFormContext } from '#lib/panel/context/documentForm.svelte.js';
   import { getLocaleContext } from '#lib/panel/context/locale.svelte.js';
@@ -25,18 +24,19 @@
   import Layers from './Layers.svelte';
   import Palette from './Palette.svelte';
   import Inspector from './Inspector.svelte';
-  import Renders from './Renders.svelte';
+  import Stage from './Stage.svelte';
   import StageAdd from './StageAdd.svelte';
 
   const { form }: { form: DocumentFormContext } = $props();
 
-  const focus = getBlocksFocusContext()!;
+  // svelte-ignore state_referenced_locally
+  const focus = getBlocksFocusContext(form)!;
   const locale = getLocaleContext();
   /** The overlay starts where the navigation ends, folded or not. */
   const nav = getNavContext();
 
   /** The list on screen: the open one, or the one the narrowed block sits in. */
-  const stageList = $derived(focus.narrowedRow?.list ?? focus.path ?? '');
+  const stageList = $derived(focus.narrowed?.list ?? focus.path ?? '');
   const builder = $derived(stageList ? form.blocks.builder(stageList) : undefined);
   /** The types of the list the next insert goes to. */
   const addable = $derived.by(() => {
@@ -46,14 +46,7 @@
   const crumbs = $derived(focus.breadcrumb());
   /** The open list's blocks, or those the narrowed block holds. */
   const count = $derived(
-    focus.narrowedRow
-      ? focus.narrowedRow.children.reduce(
-          (sum, child) => sum + form.blocks.list(child.list).length,
-          0
-        )
-      : focus.path
-        ? form.blocks.list(focus.path).length
-        : 0
+    focus.stage.reduce((sum, slot) => sum + form.blocks.list(slot.path).length, 0)
   );
   const countLabel = $derived(
     count === 1 ? t__('fields.blocks_count', '1') : t__('fields.blocks_count|m|p', String(count))
@@ -85,7 +78,7 @@
   // The selection changed. With nothing selected, an Inspector tab turns to Add, or to Layers in a
   // locked form; a pick from the Layers tab closes the sheet, so the block shows.
   $effect(() => {
-    const picked = !!focus.current;
+    const picked = !focus.rootSelected;
     untrack(() => {
       if (focus.tab === 'inspector' && !picked) focus.tab = focus.locked ? 'layers' : 'add';
       if (focus.tab === 'layers') panelOpen = false;
@@ -127,11 +120,10 @@
   /** Removes the selection, after asking when one of the selected blocks holds blocks. */
   function requestRemove() {
     if (!focus.selection.length || focus.locked) return;
-    const holdsBlocks = focus.selection.some((rowPath) => {
-      const at = parseBlockPath(rowPath);
-      const row = focus.rowsOf(at.list).find((candidate) => candidate.index === at.index);
-      return !!row?.children.some((child) => form.blocks.list(child.list).length > 0);
-    });
+    const holdsBlocks = focus.selection.some(
+      (nodePath) =>
+        !!focus.nodeAt(nodePath)?.slots.some((slot) => form.blocks.list(slot.path).length > 0)
+    );
     if (holdsBlocks) {
       confirmRemove = true;
     } else {
@@ -162,7 +154,7 @@
   useCommands(() => {
     if (!focus.path) return [];
     const types = addable;
-    const row = focus.currentRow;
+    const node = focus.currentNode;
     const editing = !focus.locked;
     /** No dialog open: the keys below act. */
     const free = () => !dialogOpen();
@@ -176,7 +168,7 @@
             run: () => focus.insertType(builder.name)
           }))
         : []),
-      ...(editing && row && !focus.isNarrowedBlock(row.path)
+      ...(editing && focus.movable
         ? [
             {
               id: 'blocks.duplicate',
@@ -254,11 +246,11 @@
         group: BLOCK,
         run: focus.expandAll
       },
-      ...focus.allRows().map((candidate) => ({
+      ...focus.allNodes().map((candidate) => ({
         id: `blocks.go_to.${candidate.path}`,
         label: candidate.title,
         group: GO_TO,
-        icon: candidate.config?.icon ?? ToyBrick,
+        icon: candidate.icon ?? ToyBrick,
         run: () => focus.select(candidate.path)
       })),
       // Keys only
@@ -299,16 +291,16 @@
         label: '',
         keys: 'arrowright',
         hidden: true,
-        when: () => free() && !!row,
-        run: () => focus.setCollapsed(focus.selection[0], false)
+        when: () => free() && !!node,
+        run: () => node && focus.setCollapsed(node, false)
       },
       {
         id: 'blocks.collapse',
         label: '',
         keys: 'arrowleft',
         hidden: true,
-        when: () => free() && !!row,
-        run: () => focus.setCollapsed(focus.selection[0], true)
+        when: () => free() && !!node,
+        run: () => node && focus.setCollapsed(node, true)
       },
       {
         id: 'blocks.add_palette',
@@ -415,7 +407,7 @@
         </div>
       </Tabs.Content>
       <Tabs.Content value="inspector" class="rz-blocks-focus__panel-content">
-        {#if focus.current}
+        {#if !focus.rootSelected}
           <Inspector {form} />
         {:else}
           <p class="rz-blocks-focus__panel-hint">{t__('fields.pick_a_block')}</p>
@@ -436,10 +428,10 @@
     -->
     <section class="rz-blocks-focus__renders" role="presentation" onclick={focus.selectRoot}>
       {#key focus.path}
-        <Renders {form} list={stageList} only={focus.narrowedRow?.index} onRemove={requestRemove} />
+        <Stage {form} onRemove={requestRemove} />
       {/key}
       {#if showAdd && homeList}
-        <StageAdd list={homeList} />
+        <StageAdd {form} list={homeList} />
       {/if}
     </section>
 

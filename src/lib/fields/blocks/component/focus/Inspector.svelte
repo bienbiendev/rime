@@ -1,9 +1,7 @@
 <script lang="ts">
-  import { getFieldListAtPath } from '#lib/core/fields/util.js';
   import { t__ } from '#lib/core/i18n/index.js';
   import RenderFields from '#lib/panel/components/fields/RenderFields.svelte';
   import { Button } from '#lib/panel/components/ui/button/index.js';
-  import { withBlockTypes } from '#lib/panel/context/blocks-ops.js';
   import type { DocumentFormContext } from '#lib/panel/context/documentForm.svelte.js';
   import Focus from '@lucide/svelte/icons/focus';
   import Plus from '@lucide/svelte/icons/plus';
@@ -13,18 +11,12 @@
   type Props = { form: DocumentFormContext };
   const { form }: Props = $props();
 
-  const focus = getBlocksFocusContext()!;
-  const row = $derived(focus.currentRow);
+  // svelte-ignore state_referenced_locally
+  const focus = getBlocksFocusContext(form)!;
+  const node = $derived(focus.currentNode);
 
   /** The selected block's fields, but its lists of blocks: those are on the stage already. */
-  const rendered = $derived.by(() => {
-    if (!row) return null;
-    const { fields, path } = getFieldListAtPath(
-      withBlockTypes(row.path, form.values, form.config.fields),
-      form.config.fields
-    );
-    return { fields: fields.filter((field) => field.type !== 'blocks'), path };
-  });
+  const fields = $derived(node ? node.fields.filter((field) => field.type !== 'blocks') : []);
 
   const countOf = (list: string) => {
     const count = form.blocks.list(list).length;
@@ -34,18 +26,18 @@
   };
 </script>
 
-{#if row && rendered}
-  {@const Icon = row.config?.icon ?? ToyBrick}
+{#if node}
+  {@const Icon = node.icon ?? ToyBrick}
   <!--
     The selected block: its head, its fields, then how many blocks each of its lists holds, and a
     button that adds one.
   -->
-  <article class="rz-inspector" data-block-path={row.path}>
+  <article class="rz-inspector" data-block-path={node.path}>
     <header class="rz-inspector__header">
       <span class="rz-inspector__icon"><Icon size={14} /></span>
-      <h3>{row.title}</h3>
-      <span class="rz-inspector__path">{row.path}</span>
-      {#if row.children.length && !focus.isNarrowedBlock(row.path)}
+      <h3>{node.title}</h3>
+      <span class="rz-inspector__path">{node.path}</span>
+      {#if node.slots.length && !focus.isNarrowed(node.path)}
         <Button
           class="rz-inspector__focus"
           variant="ghost"
@@ -53,28 +45,28 @@
           icon={Focus}
           title={t__('fields.focus_block')}
           aria-label={t__('fields.focus_block')}
-          onclick={() => focus.open(row.path)}
+          onclick={() => focus.open(node.path)}
         >
           {t__('fields.focus')}
         </Button>
       {/if}
     </header>
     <div class="rz-inspector__fields">
-      <RenderFields fields={rendered.fields} path={rendered.path} {form} />
+      <RenderFields {fields} path={node.path} {form} />
     </div>
-    {#if row.children.length}
+    {#if node.slots.length}
       <ul class="rz-inspector__lists">
-        {#each row.children as child (child.list)}
+        {#each node.slots as slot (slot.path)}
           <li class="rz-inspector__list">
-            <span>{child.label}</span>
-            <span class="rz-inspector__count">{countOf(child.list)}</span>
+            <span>{slot.label}</span>
+            <span class="rz-inspector__count">{countOf(slot.path)}</span>
             {#if !focus.locked}
               <Button
                 class="rz-inspector__add"
                 variant="secondary"
                 title={t__('fields.add_block')}
                 aria-label={t__('fields.add_block')}
-                onclick={() => focus.pick(child.list)}
+                onclick={() => focus.pick(slot.path)}
               >
                 <Plus size={14} />
               </Button>

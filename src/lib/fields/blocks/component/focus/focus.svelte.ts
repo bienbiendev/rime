@@ -1,7 +1,4 @@
 import { initialValues } from '#lib/core/fields/initial.js';
-import type { GenericBlock } from '#lib/core/prototype/types.js';
-import type { BlocksBuilder, BlocksFieldBlock } from '#lib/fields/blocks/index.js';
-import { repeatableTitle } from '#lib/fields/repeatable.js';
 import {
   blockPath,
   parseBlockPath,
@@ -9,11 +6,11 @@ import {
   type BlockAt
 } from '#lib/panel/context/blocks-ops.js';
 import type { DocumentFormContext } from '#lib/panel/context/documentForm.svelte.js';
-import { capitalize } from '#lib/util/string.js';
 import { pushState, replaceState } from '$app/navigation';
 import { page } from '$app/state';
 import { getContext, setContext } from 'svelte';
 import { SvelteSet } from 'svelte/reactivity';
+import { blockNode, listSlot, type BlockNode, type FocusNode, type FocusSlot } from './tree.js';
 
 const KEY = 'rime.blocks-focus';
 
@@ -28,25 +25,11 @@ type PageState = { blocksFocus?: string; blocksFocusDepth?: number };
 
 export type SidebarTab = 'layers' | 'inspector' | 'add';
 
-/** `sections.1` ends on a block, `sections` does not. */
-const endsOnBlock = (target: string) => /\.\d+$/.test(target);
+/** `sections.1` ends on an index, `sections` does not. */
+const endsOnIndex = (target: string) => /\.\d+$/.test(target);
 
 /** One step of the way down to the open list: a blocks field, or the block an index names. */
 type Crumb = { label: string; list: string; block?: string };
-
-/** One row of the layers: a block, where it sits, and the lists it holds. */
-export type LayerRow = {
-  /** The block's path, `sections.0.items.2`. */
-  path: string;
-  list: string;
-  index: number;
-  depth: number;
-  block: GenericBlock;
-  config: BlocksFieldBlock | undefined;
-  title: string;
-  /** One entry per `blocks` field of the block. */
-  children: { list: string; builder: BlocksBuilder; label: string }[];
-};
 
 /**
  * The focus mode of one blocks field: which list it is open on, which blocks are selected, which
@@ -65,16 +48,34 @@ export function setBlocksFocusContext(form: DocumentFormContext) {
   const initial = page.url.searchParams.get(FOCUS_PARAM);
   let fromUrl = $state<string | null>(initial);
 
+  const builderOf = (list: string) => form.blocks.builder(list);
+
+  /** One list's blocks as nodes, each with the lists it holds. `depth` is the layers' indent. */
+  function nodesOf(list: string, depth = 0): BlockNode[] {
+    const builder = builderOf(list);
+    return form.blocks
+      .list(list)
+      .map((block, index) => blockNode({ list, index }, block, builder, depth));
+  }
+
+  /** `sections.1` -> the block there as a node; nothing for any other path. */
+  function nodeAt(target: string): FocusNode | null {
+    if (!endsOnIndex(target)) return null;
+    const at = parseBlockPath(target);
+    const builder = builderOf(at.list);
+    const block = form.blocks.list(at.list)[at.index];
+    return builder && block ? blockNode(at, block, builder) : null;
+  }
+
   /** A blocks list, or one block of a list: anything else in the address opens nothing. */
-  const isTarget = (target: string) =>
-    !!form.blocks.builder(endsOnBlock(target) ? parseBlockPath(target).list : target);
+  const isTarget = (target: string) => !!builderOf(target) || !!nodeAt(target);
 
   const path = $derived.by(() => {
     const target = (page.state as PageState).blocksFocus ?? fromUrl;
     return target && isTarget(target) ? target : null;
   });
   /** Narrowed by the address, the block is selected and its fields show. */
-  const narrowedFromUrl = !!initial && endsOnBlock(initial);
+  const narrowedFromUrl = !!initial && !!nodeAt(initial);
   let selection = $state<string[]>(narrowedFromUrl ? [initial] : []);
   /** The panel's tab: the tree of blocks, the selected block's fields, the types to add. */
   let tab = $state<SidebarTab>(narrowedFromUrl ? 'inspector' : 'layers');
@@ -100,7 +101,15 @@ export function setBlocksFocusContext(form: DocumentFormContext) {
   const locked = $derived(form.isDisabled || form.readOnly);
 
   /** The block the path ends on, the one the stage is narrowed to. */
-  const narrowed = $derived(path && endsOnBlock(path) ? parseBlockPath(path) : null);
+  const narrowed = $derived(path ? nodeAt(path) : null);
+
+  /** The slots on stage: the open list, or the lists of the narrowed block. */
+  const stage = $derived.by((): FocusSlot[] => {
+    if (!path) return [];
+    if (narrowed) return narrowed.slots;
+    const builder = builderOf(path);
+    return builder ? [listSlot(builder, path)] : [];
+  });
 
   /** The address on screen, with `?focus=` set to `list`, or without it for `null`. */
   const urlWith = (list: string | null) => {
@@ -116,7 +125,7 @@ export function setBlocksFocusContext(form: DocumentFormContext) {
    * `sections.1`: that block selected, its fields in the panel.
    */
   function open(target: string, selected?: string) {
-    if (endsOnBlock(target)) {
+    if (nodeAt(target)) {
       selection = [target];
       tab = 'inspector';
     } else {
@@ -148,75 +157,30 @@ export function setBlocksFocusContext(form: DocumentFormContext) {
     }
   }
 
-  /* ---------------------------------------------------------------- rows */
+  /* --------------------------------------------------------------- nodes */
 
-  const builderOf = (list: string) => form.blocks.builder(list);
+  /** The nodes the stage starts from: the narrowed block alone, or the blocks of its lists. */
+  const rootNodes = (): FocusNode[] =>
+    narrowed ? [narrowed] : stage.flatMap((slot) => nodesOf(slot.path));
 
-  const configOf = (list: string, block: GenericBlock) =>
-    builderOf(list)?.get.blocks.find((candidate) => candidate.name === block.type)?.get;
-
-  /** A row's title: `renderTitle`, else the block's label, else its type capitalized. */
-  const titleOf = (config: BlocksFieldBlock | undefined, block: GenericBlock, index: number) =>
-    repeatableTitle(
-      config?.renderTitle,
-      { values: block, position: index },
-      config?.label || capitalize(block.type)
-    );
-
-  /** One list's rows, each with the `blocks` lists its block holds. `depth` is the layers' indent. */
-  function rowsOf(list: string, depth = 0): LayerRow[] {
-    return form.blocks.list(list).map((block, index) => {
-      const config = configOf(list, block);
-      const rowPath = `${list}.${index}`;
-      const children = (config?.fields ?? [])
-        .filter((field): field is BlocksBuilder => field.type === 'blocks')
-        .map((field) => ({
-          list: `${rowPath}.${field.name}`,
-          builder: field,
-          label: field.get.label
-        }));
-      return {
-        path: rowPath,
-        list,
-        index,
-        depth,
-        block,
-        config,
-        title: titleOf(config, block, index),
-        children
-      };
-    });
-  }
-
-  /** The rows the stage starts from: the open list's, or the one block the path ends on. */
-  function rootRows(): LayerRow[] {
-    if (!path) return [];
-    if (!narrowed) return rowsOf(path);
-    return rowsOf(narrowed.list).filter((row) => row.index === narrowed.index);
-  }
-
-  /** The rows from the root down, each followed by the rows of its lists. */
-  function walk(rows: LayerRow[], skipFolded: boolean, out: LayerRow[] = []): LayerRow[] {
-    for (const row of rows) {
-      out.push(row);
-      if (skipFolded && collapsed.has(row.block.id)) continue;
-      for (const child of row.children) walk(rowsOf(child.list, row.depth + 1), skipFolded, out);
+  /** The nodes from the root down, each followed by the nodes of its lists. */
+  function walk(nodes: FocusNode[], skipFolded: boolean, out: FocusNode[] = []): FocusNode[] {
+    for (const node of nodes) {
+      out.push(node);
+      if (skipFolded && collapsed.has(node.key)) continue;
+      for (const slot of node.slots) walk(nodesOf(slot.path, node.depth + 1), skipFolded, out);
     }
     return out;
   }
 
-  /** Every row, folded ones included, in layers order. */
-  const allRows = () => walk(rootRows(), false);
+  /** Every node, folded ones included, in layers order. */
+  const allNodes = () => walk(rootNodes(), false);
 
-  /** The rows on screen: what the arrow keys walk. */
-  const visibleRows = () => walk(rootRows(), true);
+  /** The nodes on screen: what the arrow keys walk. */
+  const visibleNodes = () => walk(rootNodes(), true);
 
-  /** Where a block goes with nothing selected: the open list, or the narrowed block's first list. */
-  function homeList(): string | null {
-    if (!path) return null;
-    if (!narrowed) return path;
-    return rootRows()[0]?.children[0]?.list ?? null;
-  }
+  /** Where a block goes with nothing selected: the open list, else the first list on stage. */
+  const homeList = (): string | null => stage.find((slot) => slot.kind === 'list')?.path ?? null;
 
   /**
    * The root node of the layers: the blocks field's label, or the block the open list hangs off,
@@ -224,16 +188,13 @@ export function setBlocksFocusContext(form: DocumentFormContext) {
    */
   function rootLabel(): string {
     if (!path) return '';
-    if (narrowed) return rootRows()[0]?.title ?? '';
+    if (narrowed) return narrowed.title;
     const builder = builderOf(path);
     const fieldLabel = builder?.get.label ?? '';
     const crumbs = breadcrumb();
     const parent = crumbs.length > 1 ? crumbs[crumbs.length - 2] : undefined;
     if (!parent?.block) return fieldLabel;
-    const block = form.blocks.list(parent.list)[parseBlockPath(parent.block).index];
-    const lists = block
-      ? (configOf(parent.list, block)?.fields ?? []).filter((f) => f.type === 'blocks')
-      : [];
+    const lists = nodeAt(parent.block)?.slots ?? [];
     return lists.length > 1 ? `${parent.label} › ${fieldLabel}` : parent.label;
   }
 
@@ -247,15 +208,8 @@ export function setBlocksFocusContext(form: DocumentFormContext) {
     let list = '';
     for (const part of path.split('.')) {
       if (/^\d+$/.test(part)) {
-        const index = parseInt(part);
-        const block = form.blocks.list(list)[index];
-        if (block) {
-          crumbs.push({
-            label: titleOf(configOf(list, block), block, index),
-            list,
-            block: `${list}.${index}`
-          });
-        }
+        const node = nodeAt(`${list}.${part}`);
+        if (node) crumbs.push({ label: node.title, list, block: node.path });
         list = `${list}.${part}`;
         continue;
       }
@@ -270,9 +224,7 @@ export function setBlocksFocusContext(form: DocumentFormContext) {
   function moveTargets(): { list: string; label: string }[] {
     const current = movableAt();
     if (!path || !current) return [];
-    const currentPath = blockPath(current);
-    const type = form.blocks.list(current.list)[current.index]?.type;
-    if (!type) return [];
+    const type = current.value.type;
     const rootBuilder = builderOf(path);
     const targets: { list: string; label: string }[] = [];
     if (!narrowed && form.blocks.accepts(path, type) && current.list !== path) {
@@ -281,12 +233,12 @@ export function setBlocksFocusContext(form: DocumentFormContext) {
         label: rootBuilder?.get.label ?? ''
       });
     }
-    for (const row of allRows()) {
-      if (row.path === currentPath || row.path.startsWith(`${currentPath}.`)) continue;
-      for (const child of row.children) {
-        if (child.list === current.list) continue;
-        if (!form.blocks.accepts(child.list, type)) continue;
-        targets.push({ list: child.list, label: `${row.title} › ${child.label}` });
+    for (const node of allNodes()) {
+      if (node.path === current.path || node.path.startsWith(`${current.path}.`)) continue;
+      for (const slot of node.slots) {
+        if (slot.path === current.list) continue;
+        if (!form.blocks.accepts(slot.path, type)) continue;
+        targets.push({ list: slot.path, label: `${node.title} › ${slot.label}` });
       }
     }
     return targets;
@@ -294,19 +246,20 @@ export function setBlocksFocusContext(form: DocumentFormContext) {
 
   /* ----------------------------------------------------------- selection */
 
-  /** The first selected block, `{ list, index }`, or none. */
-  const currentAt = (): BlockAt | null => (selection[0] ? parseBlockPath(selection[0]) : null);
+  /** The first selected node, or none. */
+  const currentNode = $derived(selection[0] ? nodeAt(selection[0]) : null);
 
   /**
-   * Selects a row. With `extend`, the row joins the selection first, or leaves it when it was in.
+   * Selects a node. With `extend`, the node joins the selection first, or leaves it when it was
+   * in.
    */
-  function select(rowPath: string, options: { extend?: boolean } = {}) {
+  function select(nodePath: string, options: { extend?: boolean } = {}) {
     if (options.extend && selection.length) {
-      selection = selection.includes(rowPath)
-        ? selection.filter((item) => item !== rowPath)
-        : [rowPath, ...selection];
+      selection = selection.includes(nodePath)
+        ? selection.filter((item) => item !== nodePath)
+        : [nodePath, ...selection];
     } else {
-      selection = [rowPath];
+      selection = [nodePath];
     }
   }
 
@@ -315,12 +268,12 @@ export function setBlocksFocusContext(form: DocumentFormContext) {
    * the last stays. `extend` adds or drops the row as `select` does.
    */
   function selectRelative(delta: number, extend = false) {
-    const rows = visibleRows();
-    if (!rows.length) return;
-    const index = rows.findIndex((row) => row.path === selection[0]);
+    const nodes = visibleNodes();
+    if (!nodes.length) return;
+    const index = nodes.findIndex((node) => node.path === selection[0]);
     const target = index + delta;
     if (target < 0) return selectRoot();
-    const next = rows[Math.min(rows.length - 1, target)];
+    const next = nodes[Math.min(nodes.length - 1, target)];
     if (next) select(next.path, { extend });
   }
 
@@ -331,12 +284,12 @@ export function setBlocksFocusContext(form: DocumentFormContext) {
   /* ---------------------------------------------------------- operations */
 
   /** The narrowed block itself: it stays where it is, and what is added goes inside it. */
-  const isNarrowedBlock = (rowPath: string) => !!narrowed && rowPath === path;
+  const isNarrowed = (nodePath: string) => !!narrowed && nodePath === path;
 
   /** The block the operations act on: the selected one, unless it is the narrowed block. */
-  function movableAt(): BlockAt | null {
-    const current = currentAt();
-    return current && !isNarrowedBlock(blockPath(current)) ? current : null;
+  function movableAt(): BlockNode | null {
+    const current = currentNode;
+    return current?.kind === 'block' && !isNarrowed(current.path) ? current : null;
   }
 
   /** The list the next insert goes to: the selected block's, else the home list. */
@@ -395,7 +348,7 @@ export function setBlocksFocusContext(form: DocumentFormContext) {
   function duplicateSelection() {
     const current = movableAt();
     if (locked || !current) return;
-    form.blocks.duplicate(blockPath(current));
+    form.blocks.duplicate(current.path);
     select(blockPath({ list: current.list, index: current.index + 1 }));
   }
 
@@ -405,9 +358,9 @@ export function setBlocksFocusContext(form: DocumentFormContext) {
    */
   function removeSelection() {
     if (locked || !selection.length) return;
-    const order = allRows().map((row) => row.path);
+    const order = allNodes().map((node) => node.path);
     const targets = selection
-      .filter((rowPath) => !isNarrowedBlock(rowPath))
+      .filter((nodePath) => !isNarrowed(nodePath))
       .sort((a, b) => order.indexOf(b) - order.indexOf(a));
     if (!targets.length) return;
     for (const target of targets) form.blocks.remove(target);
@@ -426,7 +379,7 @@ export function setBlocksFocusContext(form: DocumentFormContext) {
     if (locked || !current) return;
     const index = current.index + delta;
     if (index < 0 || index >= form.blocks.list(current.list).length) return;
-    form.blocks.move(blockPath(current), { list: current.list, index });
+    form.blocks.move(current.path, { list: current.list, index });
     select(blockPath({ list: current.list, index }));
   }
 
@@ -435,16 +388,16 @@ export function setBlocksFocusContext(form: DocumentFormContext) {
     const current = movableAt();
     if (locked || !current) return;
     const index = form.blocks.list(list).length;
-    form.blocks.move(blockPath(current), { list, index });
+    form.blocks.move(current.path, { list, index });
     const landed = shiftListPath(list, current);
     select(blockPath({ list: landed, index }));
   }
 
   /** Copies the first selected block to the clipboard. */
   function copySelection() {
-    const current = currentAt();
+    const current = currentNode;
     if (!current) return Promise.resolve();
-    return form.blocks.copy(blockPath(current));
+    return form.blocks.copy(current.path);
   }
 
   /**
@@ -461,41 +414,34 @@ export function setBlocksFocusContext(form: DocumentFormContext) {
 
   /* ------------------------------------------------------------ folding */
 
-  /** `sections.0.items.2` -> the id of the block there. */
-  const idAt = (rowPath: string) => {
-    const at = parseBlockPath(rowPath);
-    return form.blocks.list(at.list)[at.index]?.id;
-  };
+  const isCollapsed = (node: FocusNode) => collapsed.has(node.key);
 
-  const isCollapsed = (rowPath: string) => collapsed.has(idAt(rowPath) ?? '');
-
-  const setCollapsed = (rowPath: string, value: boolean) => {
-    const id = idAt(rowPath);
-    if (!id) return;
-    if (value) collapsed.add(id);
-    else collapsed.delete(id);
+  const setCollapsed = (node: FocusNode, value: boolean) => {
+    if (value) collapsed.add(node.key);
+    else collapsed.delete(node.key);
   };
 
   /** Folds every row that holds a list. */
   const collapseAll = () => {
-    for (const row of allRows()) if (row.children.length) collapsed.add(row.block.id);
+    for (const node of allNodes()) if (node.slots.length) collapsed.add(node.key);
   };
 
   const store = {
+    /** The form this focus is of. */
+    form,
     get path() {
       return path;
     },
     get selection() {
       return selection;
     },
-    get current() {
-      return currentAt();
+    /** The first selected node, or none. */
+    get currentNode() {
+      return currentNode;
     },
-    get currentRow() {
-      const current = currentAt();
-      return current
-        ? (rowsOf(current.list).find((row) => row.index === current.index) ?? null)
-        : null;
+    /** The block the operations act on: the selected one, unless it is the narrowed block. */
+    get movable() {
+      return movableAt();
     },
     get locked() {
       return locked;
@@ -524,8 +470,12 @@ export function setBlocksFocusContext(form: DocumentFormContext) {
     pickTypes,
     insertPicked,
     /** The block the stage is narrowed to, when the path ends on one. */
-    get narrowedRow() {
-      return narrowed ? (rootRows()[0] ?? null) : null;
+    get narrowed() {
+      return narrowed;
+    },
+    /** The slots on stage: the open list, or the lists of the narrowed block. */
+    get stage() {
+      return stage;
     },
     /** Nothing selected: the root node, and the whole list on the stage. */
     get rootSelected() {
@@ -534,16 +484,17 @@ export function setBlocksFocusContext(form: DocumentFormContext) {
     rootLabel,
     selectRoot,
     breadcrumb,
-    isSelected: (rowPath: string) => selection.includes(rowPath),
-    isNarrowedBlock,
+    isSelected: (nodePath: string) => selection.includes(nodePath),
+    isNarrowed,
     insertList,
     isCollapsed,
     open,
     close,
     up,
-    rowsOf,
+    nodesOf,
+    nodeAt,
     homeList,
-    allRows,
+    allNodes,
     moveTargets,
     select,
     selectRelative,
@@ -555,7 +506,7 @@ export function setBlocksFocusContext(form: DocumentFormContext) {
     copySelection,
     pasteAfterSelection,
     setCollapsed,
-    toggleCollapsed: (rowPath: string) => setCollapsed(rowPath, !isCollapsed(rowPath)),
+    toggleCollapsed: (node: FocusNode) => setCollapsed(node, !isCollapsed(node)),
     collapseAll,
     expandAll: () => collapsed.clear()
   };
@@ -565,5 +516,11 @@ export function setBlocksFocusContext(form: DocumentFormContext) {
 
 type BlocksFocus = ReturnType<typeof setBlocksFocusContext>;
 
-/** The focus of the document on screen, or nothing in a form that has none: a nested create. */
-export const getBlocksFocusContext = () => getContext<BlocksFocus | undefined>(KEY);
+/**
+ * The focus of `form`, or nothing for a form that made none: a nested create, the form of a
+ * rich-text fields node.
+ */
+export const getBlocksFocusContext = (form: object) => {
+  const focus = getContext<BlocksFocus | undefined>(KEY);
+  return focus?.form === form ? focus : undefined;
+};

@@ -19,7 +19,8 @@
   const { path, config, form }: BlocksProps = $props();
 
   /** The document's focus mode, absent in a nested form. */
-  const focus = getBlocksFocusContext();
+  // svelte-ignore state_referenced_locally
+  const focus = getBlocksFocusContext(form);
   const list = $derived(normalizeFieldPath(path));
   /**
    * Where focus opens: a list inside a block on that block, `sections.1.items` on `sections.1`;
