@@ -14,7 +14,10 @@
   import type { GenericDoc } from '#lib/core/prototype/types.js';
   import { apiUrl } from '#lib/core/routes/util.js';
   import Focus from '#lib/panel/components/sections/focus/Focus.svelte';
-  import { setFocusContext } from '#lib/panel/components/sections/focus/focus.svelte.js';
+  import {
+    onlyFocusDiffers,
+    setFocusContext
+  } from '#lib/panel/components/sections/focus/focus.svelte.js';
   import * as Dialog from '#lib/panel/components/ui/dialog/index.js';
   import { useCommands } from '#lib/panel/context/commands.svelte.js';
   import { getConfigContext } from '#lib/panel/context/config.svelte.js';
@@ -89,7 +92,10 @@
    * dialog only appears if that write fails. A closing tab gets no chance to await anything, so
    * its pending changes go by beacon from the `pagehide` handler below instead.
    */
-  beforeNavigate(async ({ cancel, to, willUnload }) => {
+  beforeNavigate(async ({ cancel, from, to, willUnload }) => {
+    // Back or forward between two levels of focus mode stays on this document and its form.
+    if (from && to && onlyFocusDiffers(from.url, to.url)) return;
+
     // Leaving the document releases it, whether or not the form is dirty — the confirm dialog
     // below can still cancel the navigation, and the next beat re-claims it.
     if (!readOnly && operation === 'update') editLock('release');

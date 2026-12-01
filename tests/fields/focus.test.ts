@@ -1037,6 +1037,8 @@ test('Escape goes back as the back button does: from the document the title crum
   await loginAs(page, ADMIN_EMAIL, PASSWORD);
   await page.goto(panelUrl('pages', docId));
 
+  // The page has no slug, so its form opens with one change, the slug filled from the title: the
+  // steps back below go through with unsaved changes.
   // "Open the editor" on the sections, then the title crumb: two entries of the history.
   await page.locator('[data-focus-open="sections"]').click();
   const focus = page.locator('.rz-focus');

@@ -40,6 +40,25 @@ const KEY = 'rime.focus';
  */
 const FOCUS_PARAM = 'focus';
 
+/**
+ * Whether two addresses name the same page once `?focus=` is left out: a step between two levels
+ * of focus mode.
+ *
+ * ```ts
+ * onlyFocusDiffers('/panel/pages/1?focus=', '/panel/pages/1?focus=sections') // true
+ * onlyFocusDiffers('/panel/pages/1?focus=', '/panel/pages/1?versionId=2')    // false
+ * ```
+ */
+export function onlyFocusDiffers(a: URL, b: URL) {
+  const withoutFocus = (url: URL) => {
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- a copy to compare, not state
+    const copy = new URL(url.href);
+    copy.searchParams.delete(FOCUS_PARAM);
+    return copy.href;
+  };
+  return withoutFocus(a) === withoutFocus(b);
+}
+
 /** What focus is open on, and how many of its own entries the history holds up to this one. */
 type PageState = { focus?: string; focusDepth?: number };
 
