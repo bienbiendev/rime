@@ -1,5 +1,41 @@
 # rimecms
 
+## 1.6.0
+
+### Minor Changes
+
+- Changed: the classes of the focus overlay are `.rz-focus` and `.rz-focus__*`, in place of `.rz-blocks-focus` and `.rz-blocks-focus__*`. A project style that names them follows. The inspector's `data-block-path` attribute is `data-path`, as on the stage and in the layers.
+
+- Added: focus mode opens on the whole document, from "Open the editor" in its header or in ⌘K.
+
+- Added: `group().render()` makes the group a piece of focus mode, with its fields in the inspector; in the form the group is a card that shows its values and opens it. The render gets `GroupRenderProps`, exported from `rimecms/types`, and places the group's blocks lists by name, as a block's render does: a group that holds `blocks('columns', […])` draws it with `children('columns')`. Only a group placed in the document or in a tab is drawn: deeper, in a block, another group or a tree item, its render is not used, and the console says so once, with the document type and the place in the config, `pages: group at plain.quote.source`.
+
+- Changed: in focus mode, the document's title in the breadcrumb opens the document's stage; the X closes focus. A document with nothing for its stage, open on a list inside a group without a render, keeps the title closing focus.
+
+### Patch Changes
+
+- Fixed: on the dashboard, a collection card's create and upload buttons are outline icon buttons. The create button showed as a white primary button whose hover only changed its icon colour.
+
+- Fixed: an address whose `?focus=` names a list the form does not show, hidden by its condition or closed to the user, or a list inside a group the form does not show, is ignored: the document's form shows, focus mode closed.
+
+- Fixed: an address whose `?focus=` names a block that is not there is ignored: the document's form shows, focus mode closed.
+
+- Fixed: in focus mode, Escape or the back button goes back one level while the document has unsaved changes. Opened from a field and then narrowed to a block, it showed "You have unsaved changes" and stayed where it was.
+
+- Fixed: a blocks list inside a tab of a block shows in focus mode, and "Open the editor" on a list inside a group of a block opens that list, not an empty stage. A render places a list that sits in a tab with the tab's name, `children('more.cards')`. A list hidden by its condition, or that the user may not read, is left out of the stage and the layers.
+
+- Fixed: focus mode opens on a blocks list inside a tree item.
+
+- Fixed: in a document created from a relation field, a blocks field no longer shows "Open the editor", which opened the focus mode of the document under it.
+
+- Changed: in focus mode, "Paste after" and ⌘V are offered wherever a block can be added, not only with a block selected: with nothing selected, the block goes at the end of the first list on the stage; with a group selected or on a narrowed block, at the end of its first list, or of the stage's first list for a group that holds none.
+
+- Fixed: in focus mode, removing a block asks first whenever the block holds blocks in any of its lists: in a tab, in a group or in a tree item, shown or hidden by its condition.
+
+- Changed: in focus mode, the stage scrolls to the selected block or group when no part of it is in view: one opened from the form, picked in the layers, reached with ⌘K or the arrows, added, moved or pasted. A block or a group partly in view, such as one just clicked, does not move.
+
+- Changed: in focus mode, a stage with no list, a narrowed block or group that holds none, shows no Blocks tab and "/" adds nothing; the panel rests on Layers, where it showed an empty Blocks tab.
+
 ## 1.5.7
 
 ### Patch Changes
