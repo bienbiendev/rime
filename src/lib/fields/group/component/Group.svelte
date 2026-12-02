@@ -8,12 +8,14 @@
   import FieldsPreviewTrigger from '#lib/panel/components/fields/FieldsPreviewTrigger.svelte';
   import RenderFields from '#lib/panel/components/fields/RenderFields.svelte';
   import { getFocusContext } from '#lib/panel/components/sections/focus/focus.svelte.js';
+  import { getAccordionContext } from '#lib/panel/context/accordion.svelte.js';
   import type { DocumentFormContext } from '#lib/panel/context/documentForm.svelte.js';
   import { getUserContext } from '#lib/panel/context/user.svelte.js';
   import { readStored, writeStored } from '#lib/panel/util/storage.js';
   import { normalizeFieldPath } from '#lib/util/string.js';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import Maximize2 from '@lucide/svelte/icons/maximize-2';
+  import { untrack } from 'svelte';
 
   type Props = {
     path: string;
@@ -44,9 +46,43 @@
 
   const field = $derived(form.useField(path, config));
 
+  /** Folded, the group shows its name alone: no preview of its values under it. */
+  const bare = $derived(config.get.preview === false);
+  const preview = $derived(config.get.preview || undefined);
+
+  /** Opens or folds the group; the browser remembers it. */
+  function setOpen(open: boolean) {
+    groupOpen = open;
+    writeStored(key, String(open));
+  }
+
+  /**
+   * The accordion of the field list around: a bare group with no render joins it, with the bare
+   * groups next to it.
+   */
+  const accordion = getAccordionContext();
+  // svelte-ignore state_referenced_locally
+  const chained = !!accordion && config.get.preview === false && !config.get.render;
+  $effect(() => {
+    if (!chained || !accordion) return;
+    const at = path;
+    return untrack(() =>
+      accordion.join(at, {
+        visible: () => shown,
+        open: () => groupOpen,
+        close: () => setOpen(false)
+      })
+    );
+  });
+  /** Where the group sits in its accordion: `first`, `middle`, `last`, or none alone. */
+  const place = $derived(chained && accordion ? accordion.place(path) : null);
+  /** The edges the folded group cuts, so the hairline to its neighbour is drawn once. */
+  const cut = $derived(chained && accordion ? accordion.cut(path) : null);
+
+  /** Opens or folds the group; opened, the others of its accordion fold. */
   function handleClick() {
-    groupOpen = !groupOpen;
-    writeStored(key, String(groupOpen));
+    setOpen(!groupOpen);
+    if (groupOpen) accordion?.opened(path);
   }
 
   /** Opens the document's stage, this group selected, its fields in the panel. */
@@ -79,17 +115,33 @@
       .filter((field) => !form.isLive || (form.isLive && field.get.live))
       .filter((field) => field.use.accessRead(user.attributes, { id: form.values.id }));
   });
+
+  /**
+   * The group takes room: it is visible, and so is one of its fields. Folded, a bare group says
+   * so with `data-visible`, as the preview's rows do (RenderFields.svelte).
+   */
+  const shown = $derived(
+    field.visible &&
+      previewFields.some(
+        (builder) => !builder.get.hidden && form.useField(basePath + builder.name, builder).visible
+      )
+  );
 </script>
 
 <!--
-  A card: its name and a chevron, then its fields, or a preview of their values when folded. A
-  card that opens focus mode has the way in where the chevron is, and its preview always.
+  A card: its name and a chevron, then its fields, or a preview of their values when folded, or
+  nothing with `preview(false)`. A card that opens focus mode has the way in where the chevron
+  is, and its preview always, unless `preview(false)`. In an accordion, `data-accordion` says
+  where the card sits.
 -->
 <div
   class="rz-group-field__wrapper"
   class:rz-group-field__wrapper--hidden={!field.visible}
   class:rz-group-field__wrapper--open={groupOpen}
   class:rz-group-field__wrapper--invalid={invalid}
+  data-accordion={place}
+  data-cut={cut}
+  data-visible={bare && shown ? '' : null}
 >
   {#if focusable}
     <button
@@ -106,13 +158,15 @@
         <Maximize2 size="14" />
       </span>
     </button>
-    <FieldsPreviewTrigger class="rz-group-field__preview" onclick={edit}>
-      <FieldsPreview
-        preview={config.get.preview}
-        fields={previewFields}
-        getField={(field) => form.useField(basePath + field.name, field)}
-      />
-    </FieldsPreviewTrigger>
+    {#if !bare}
+      <FieldsPreviewTrigger class="rz-group-field__preview" onclick={edit}>
+        <FieldsPreview
+          {preview}
+          fields={previewFields}
+          getField={(field) => form.useField(basePath + field.name, field)}
+        />
+      </FieldsPreviewTrigger>
+    {/if}
   {:else}
     <button
       onclick={handleClick}
@@ -129,13 +183,15 @@
     </button>
 
     {#if !groupOpen}
-      <FieldsPreviewTrigger class="rz-group-field__preview" onclick={handleClick}>
-        <FieldsPreview
-          preview={config.get.preview}
-          fields={previewFields}
-          getField={(field) => form.useField(basePath + field.name, field)}
-        />
-      </FieldsPreviewTrigger>
+      {#if !bare}
+        <FieldsPreviewTrigger class="rz-group-field__preview" onclick={handleClick}>
+          <FieldsPreview
+            {preview}
+            fields={previewFields}
+            getField={(field) => form.useField(basePath + field.name, field)}
+          />
+        </FieldsPreviewTrigger>
+      {/if}
     {:else}
       <div class="rz-group-field__content">
         <RenderFields {path} fields={config.get.fields} {form} />
@@ -166,7 +222,9 @@
     @mixin invalid-field;
   }
 
-  .rz-group-field__wrapper--hidden {
+  /* A group hidden by its condition takes no room, its cell neither, whatever its fields say. */
+  .rz-group-field__wrapper--hidden,
+  :global(.rz-render-fields__field:has(> .rz-group-field__wrapper--hidden)) {
     display: none;
   }
 
@@ -235,6 +293,66 @@
 
   .rz-group-field__trigger--live {
     font-size: var(--rz-text-md);
+  }
+
+  /*
+   * In an accordion: each card joined to the one above, on one shared hairline, the corners at
+   * the accordion's ends only. An invalid card keeps its red edge over its neighbours'.
+   */
+  .rz-group-field__wrapper[data-accordion] {
+    position: relative;
+  }
+
+  .rz-group-field__wrapper[data-accordion='middle'],
+  .rz-group-field__wrapper[data-accordion='last'] {
+    margin-top: calc(1px - var(--rz-fields-gap, var(--rz-size-6)));
+  }
+
+  .rz-group-field__wrapper[data-accordion='first'] {
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
+  .rz-group-field__wrapper[data-accordion='middle'] {
+    border-radius: 0;
+  }
+
+  .rz-group-field__wrapper[data-accordion='last'] {
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+  }
+
+  /*
+   * The hairline between two cards is drawn by one of them alone, so it has the ink of the cards'
+   * sides: a folded card cuts the edges `data-cut` names. Only a folded card, its head alone,
+   * cuts: no menu of its fields can open past the cut.
+   */
+  .rz-group-field__wrapper[data-cut='top'] {
+    clip-path: inset(0 -4px -4px -4px);
+  }
+
+  .rz-group-field__wrapper[data-cut='bottom'] {
+    clip-path: inset(-4px -4px 0 -4px);
+  }
+
+  .rz-group-field__wrapper[data-cut='both'] {
+    clip-path: inset(0 -4px 0 -4px);
+  }
+
+  /* The focus ring inside the head, where no cut and no neighbour hides it. */
+  .rz-group-field__wrapper[data-accordion] > .rz-group-field__trigger {
+    border-radius: inherit;
+    outline-offset: -2px;
+  }
+
+  .rz-group-field__wrapper--open[data-accordion] > .rz-group-field__trigger {
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
+  .rz-group-field__wrapper[data-accordion]:global(:has(.rz-field-error)),
+  .rz-group-field__wrapper--invalid[data-accordion] {
+    z-index: 1;
   }
 
   /* Folded: the values under a hairline, the card's bottom corners kept. */

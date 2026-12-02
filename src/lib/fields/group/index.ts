@@ -44,8 +44,14 @@ export class GroupFieldBuilder extends FormFieldBuilder<GroupField> {
     return this;
   }
 
-  /** What the folded group shows: a component given the fields and their values. */
-  preview(component: Component<FieldsPreviewProps>) {
+  /**
+   * What the folded group shows under its name: a component given the fields and their values,
+   * or `false` for its name alone. Groups with `preview(false)` that follow each other make an
+   * accordion: one block, one group open at a time. A group with a `render()` stays alone.
+   * @example
+   * group('seo').preview(false).fields(text('title'), text('description'))
+   */
+  preview(component: Component<FieldsPreviewProps> | false) {
     this.field.preview = component;
     return this;
   }
@@ -94,7 +100,7 @@ export type GroupField = FormField & {
   name: string;
   label?: string;
   fields: FieldBuilder<Field>[];
-  preview?: Component<FieldsPreviewProps>;
+  preview?: Component<FieldsPreviewProps> | false;
   render?: Component<GroupRenderProps>;
 };
 

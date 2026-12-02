@@ -2,6 +2,7 @@ import { SMTP_HOST, SMTP_PASSWORD, SMTP_PORT, SMTP_USER } from '$app/env/private
 import { adapterSqlite } from '#lib/adapter-sqlite/index.server.js';
 import { access } from '#lib/core/auth/access.js';
 import { rime } from '$rime/config';
+import { Accordions } from './accordions';
 import { Articles } from './articles';
 import { ContactLogs, Contacts, Notices, PrivateDocs, PrivateMedias, Reports } from './safety';
 import { Defaults } from './defaults';
@@ -34,7 +35,8 @@ export default rime({
     Bulletins,
     BulletinFiles,
     Listings,
-    Subscribers
+    Subscribers,
+    Accordions
   ],
   areas: [Homepage],
 

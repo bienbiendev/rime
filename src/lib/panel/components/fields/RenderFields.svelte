@@ -4,6 +4,7 @@
   import { ComponentFieldBuilder } from '#lib/fields/component/index.js';
   import { isTabsField } from '#lib/fields/tabs/index.js';
   import type { FormField } from '#lib/fields/types.js';
+  import { setAccordionContext } from '#lib/panel/context/accordion.svelte.js';
   import { type DocumentFormContext } from '#lib/panel/context/documentForm.svelte.js';
   import { getUserContext } from '#lib/panel/context/user.svelte.js';
   import type { GenericDoc } from '#lib/types.js';
@@ -28,6 +29,23 @@
 
   const widthClassModifier = (field: FormField) =>
     `rz-render-fields__field--${field.width || 'full'}`;
+
+  /**
+   * The paths of the fields drawn, in order, for the groups to chain on: a component, a separator
+   * or a tabs field holds `#index`, which ends a chain.
+   */
+  const order = $derived(
+    authorizedFields.flatMap((field, index) => {
+      if (form.isLive && !isLiveField(field.get)) return [];
+      if (field instanceof ComponentFieldBuilder) {
+        return field.use.isVisible(form.values) ? [`#${index}`] : [];
+      }
+      if (isPresentative(field.get) || isTabsField(field.get)) return [`#${index}`];
+      if (!isFormField(field) || !isNotHidden(field)) return [];
+      return prefix + field.name === form.inlineTitle ? [] : [prefix + field.name];
+    })
+  );
+  setAccordionContext(() => order);
 </script>
 
 <!--
