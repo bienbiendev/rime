@@ -1,5 +1,15 @@
 # rimecms
 
+## 1.6.4
+
+### Patch Changes
+
+- Fixed: in live edit, the back button after a navigation in the page brings back the previous page and its form together.
+
+- Changed: in live edit, the page sits in a frame with a hairline and a soft shadow, and the floating bar links to the page.
+
+- Fixed: in live edit, a link inside a live block is followed instead of opening the block's panel. A link around the whole block opens the panel first, then is followed on the next click.
+
 ## 1.6.3
 
 ### Patch Changes
