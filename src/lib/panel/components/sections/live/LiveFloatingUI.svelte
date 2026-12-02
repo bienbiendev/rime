@@ -4,6 +4,7 @@
   import type { DocumentFormContext } from '#lib/panel/context/documentForm.svelte.js';
   import type { ActivePanel } from '#lib/panel/context/livePanel.svelte.js';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+  import ExternalLink from '@lucide/svelte/icons/external-link';
   import Form from '@lucide/svelte/icons/form';
   import Save from '@lucide/svelte/icons/save';
   import X from '@lucide/svelte/icons/x';
@@ -11,6 +12,8 @@
   import SpinLoader from '../../ui/spin-loader/SpinLoader.svelte';
 
   type Props = {
+    /** The page being edited, opened as visitors see it in a new tab. */
+    url: string;
     /** One form per opened document (`update` key); a closed panel's form stays here. */
     forms: Record<string, DocumentFormContext>;
     /** Steps back one panel; with none open, leaves the live editor. */
@@ -19,7 +22,7 @@
     toggleRootPanel: (() => void) | null;
     activePanel: ActivePanel | null;
   };
-  let { forms, onClose, toggleRootPanel, activePanel }: Props = $props();
+  let { url, forms, onClose, toggleRootPanel, activePanel }: Props = $props();
 
   const formsWithChanges = $derived(Object.values(forms).filter((form) => form.canSubmit));
   const isProcessing = $derived(Object.values(forms).some((form) => form.processing));
@@ -67,6 +70,17 @@
       aria-label={t__('common.document_form')}
     />
   {/if}
+
+  <Button
+    href={url}
+    target="_blank"
+    rel="noreferrer"
+    variant="ghost"
+    size="icon"
+    icon={ExternalLink}
+    title={t__('common.open_page')}
+    aria-label={t__('common.open_page')}
+  />
 
   <Button
     onclick={saveAll}

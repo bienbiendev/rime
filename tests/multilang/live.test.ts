@@ -217,3 +217,55 @@ test('In live edit, a group with a render unfolds inline, and no focus mode open
   await expect(page.locator('.rz-focus')).toHaveCount(0);
   await expect(page).not.toHaveURL(/focus=/);
 });
+
+/**
+ * A link inside a live block is followed: the panel opens the linked page's live view, its form
+ * beside it. Back brings the first page back whole, the page and its form together.
+ */
+test('A link in a live block opens the linked page live, and Back brings the first page back', async ({
+  page,
+  request
+}) => {
+  const headers = await signInSuperAdmin(request);
+  const stamp = Date.now();
+  /** Creates a page; answers its id and its url and live link, as rime builds them. */
+  const create = async (title: string, related: string[] = []) => {
+    const created = await request.post(`${API_BASE_URL}/pages?locale=fr`, {
+      headers,
+      data: { attributes: { title, slug: `live-link-${stamp}`, related } }
+    });
+    expect(created.status()).toBe(200);
+    const { id } = (await created.json()).doc;
+    const read = await request.get(`${API_BASE_URL}/pages/${id}?locale=fr`, { headers });
+    const { doc } = await read.json();
+    return { id: id as string, url: doc.url as string, live: doc._live as string };
+  };
+  const titleA = `Live link A ${stamp}`;
+  const titleB = `Live link B ${stamp}`;
+  const pageB = await create(titleB);
+  const pageA = await create(titleA, [pageB.id]);
+
+  const frame = page.frameLocator('iframe[title="edit"]');
+  const pageTabs = page.getByRole('tab', { name: 'attributes' });
+  const title = page.locator('input[name="attributes.title"]');
+  /** The live view of `shown`: its url in the address, its title in the iframe and in the form. */
+  const shows = async (shown: { url: string }, expected: string) => {
+    await expect(page).toHaveURL((url) => url.searchParams.get('src') === shown.url);
+    await expect(frame.locator('h1')).toHaveText(expected);
+    await pageTabs.click();
+    await expect(title).toHaveValue(expected);
+  };
+
+  await loginAs(page, ADMIN_EMAIL, PASSWORD);
+  await page.goto(pageA.live);
+  await shows(pageA, titleA);
+
+  // The link sits in the attributes block: it is followed, and opens no panel. The preview is
+  // scaled, which a pointer click inside the iframe does not account for: Enter on the link
+  // clicks it as a pointer would, and goes through the block's key handler too.
+  await frame.locator('a.related', { hasText: titleB }).press('Enter');
+  await shows(pageB, titleB);
+
+  await page.goBack();
+  await shows(pageA, titleA);
+});

@@ -77,6 +77,22 @@
   });
 
   /**
+   * The event comes from a link inside the trigger: the link is followed, and no trigger around
+   * it opens its panel. A link around the trigger, or the trigger itself, does not count: a first
+   * click opens the panel, and a click on the open panel's element follows the link.
+   *
+   * ```svelte
+   * <article {...props}><a href="/more">More</a></article>   <!-- More: followed -->
+   * <a href="/news/1" {...props}>…</a>                       <!-- opens the panel, then followed -->
+   * ```
+   */
+  function fromInnerLink(e: Event) {
+    const trigger = e.currentTarget as Element;
+    const link = e.target instanceof Element ? e.target.closest('a[href]') : null;
+    return !!link && link !== trigger && trigger.contains(link);
+  }
+
+  /**
    * The props of the element `child` renders: for a signed-in user in live view, a trigger that
    * opens this panel, inert while it is open; an empty object for everyone else.
    */
@@ -86,6 +102,7 @@
     return {
       onclick: !isActive
         ? (e: MouseEvent) => {
+            if (fromInnerLink(e)) return;
             e.stopPropagation();
             e.preventDefault();
             activate();
@@ -95,6 +112,7 @@
       onkeydown: !isActive
         ? (e: KeyboardEvent) => {
             if (e.key !== 'Enter' && e.key !== ' ') return;
+            if (fromInnerLink(e)) return;
             e.stopPropagation();
             e.preventDefault();
             activate();

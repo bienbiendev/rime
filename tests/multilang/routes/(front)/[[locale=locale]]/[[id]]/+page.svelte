@@ -15,6 +15,12 @@
               <p>{author.email}</p>
             {/if}
           {/await}
+          <!-- Links inside a live block: followed on the first click, in live edit too -->
+          {#await Relation.resolve(attributes.related).all() then related}
+            {#each related as other (other.id)}
+              <a class="related" href={other.url}>{other.attributes.title}</a>
+            {/each}
+          {/await}
         </div>
       {/snippet}
     </LiveEdit>

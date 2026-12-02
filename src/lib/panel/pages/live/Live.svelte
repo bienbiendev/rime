@@ -61,10 +61,30 @@
   // The API path of the document the live page was opened for: `/pages/p1`, `/infos`
   const rootPath = $derived(updateURI(data.doc).split('?')[0]);
 
+  /**
+   * The page and the document on screen. A navigation in the page, or the back button, brings
+   * another: a new iframe, so its first load adds no history entry, and the panels, their
+   * documents and their forms start over. The device and the zoom stay.
+   */
+  const session = $derived(`${data.src} ${updateURI(data.doc)}`);
+  // svelte-ignore state_referenced_locally
+  let shownSession = session;
+  $effect.pre(() => {
+    if (session === shownSession) return;
+    shownSession = session;
+    panelContexts = {};
+    panelForms = {};
+    panelStack = [];
+    rootDocumentPanel = undefined;
+    // The new iframe answers the handshake afresh, even on the same page
+    iframeSrc = '';
+  });
+
   let paneLeft: ReturnType<typeof Pane>;
   // An update key is an API path without `/api`: `/blog-posts/123?locale=fr`, `/infos`
   const VALID_UPDATE = /^\/[a-z][a-z0-9-]*(?:\/[a-zA-Z0-9_-]+)?(?:\?[a-zA-Z0-9_=&%.-]*)?$/;
-  let iframe: HTMLIFrameElement;
+  // A new one for each page: see `session`
+  let iframe = $state<HTMLIFrameElement>();
   let iframeSrc = $state('');
 
   // Normalize URLs by removing trailing slashes
@@ -219,9 +239,10 @@
   const DESKTOP_WIDTH = 1440;
   const DESKTOP_RATIO = 16 / 10;
 
-  // The room the preview has in its pane
-  let stageWidth = $state(0);
-  let stageHeight = $state(0);
+  // The room the preview has in its pane, inside the stage's padding, where the frame's shadow shows
+  let stageRect = $state<DOMRectReadOnly>();
+  const stageWidth = $derived(stageRect?.width ?? 0);
+  const stageHeight = $derived(stageRect?.height ?? 0);
   // On, the desktop preview is scaled down to the pane; off, it is shown at 100% and the pane scrolls
   let fit = $state(true);
 
@@ -281,6 +302,7 @@
     <Toaster />
 
     <LiveFloatingUI
+      url={data.src}
       forms={panelForms}
       onClose={closeActivePanel}
       {activePanel}
@@ -310,18 +332,16 @@
           bind:fit
           canZoom={currentDevice === 'desktop' && fitWidth < DESKTOP_WIDTH}
         />
-        <div
-          class="rz-live-container__stage"
-          bind:clientWidth={stageWidth}
-          bind:clientHeight={stageHeight}
-        >
+        <div class="rz-live-container__stage" bind:contentRect={stageRect}>
           <div
             class="rz-live-container__frame"
             style:--frame-width="{frame.width}px"
             style:--frame-ratio={frame.ratio}
             style:--frame-scale={frame.scale}
           >
-            <iframe bind:this={iframe} title="edit" src={data.src}></iframe>
+            {#key session}
+              <iframe bind:this={iframe} title="edit" src={data.src}></iframe>
+            {/key}
           </div>
         </div>
       </Pane>
@@ -344,21 +364,33 @@
     background-color: var(--rz-bg-page);
   }
 
-  /* The room left under the controls; it scrolls when the frame is larger */
+  /*
+   * The room left under the controls; it scrolls when the frame is larger. Its padding keeps the
+   * frame's shadow in view.
+   */
   .rz-live-container__stage {
     flex: 1;
     align-self: stretch;
     min-height: 0;
     display: flex;
     overflow: auto;
+    padding: var(--rz-size-6);
   }
 
-  /* The frame takes the room of its scaled iframe, centred in the stage */
+  /*
+   * The frame takes the room of its scaled iframe, centred in the stage: the page as a sheet, a
+   * hairline and a soft shadow around it, so it stands out from a page of the panel's own tone.
+   */
   .rz-live-container__frame {
     flex-shrink: 0;
     margin: auto;
     width: calc(var(--frame-width) * var(--frame-scale));
     aspect-ratio: var(--frame-ratio);
+    overflow: hidden;
+    border-radius: var(--rz-radius-lg);
+    box-shadow:
+      0 0 0 1px var(--rz-border),
+      var(--rz-shadow-float);
   }
 
   .rz-live-container__frame iframe {
