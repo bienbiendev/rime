@@ -2,6 +2,7 @@ import type { PathRow } from '#lib/core/adapter.js';
 import type { BuiltArea, BuiltCollection } from '#lib/core/config/types.js';
 import { logger } from '#lib/core/logger.server.js';
 import type { GenericDoc } from '#lib/core/prototype/types.js';
+import { absolute } from '#lib/core/routes/util.js';
 import type { RequestEvent } from '@sveltejs/kit';
 import { refreshAreaUrls } from './area.server.js';
 import { hasUrl } from './enabled.js';
@@ -111,7 +112,12 @@ export const withAddress = async <T extends GenericDoc>(args: {
     ownerId: doc.id,
     locale: (doc.locale as string | undefined) ?? ''
   });
-  return { ...doc, url: row?.url ?? null, _urlPath: row?.path ?? null, _slug: row?.slug ?? null };
+  return {
+    ...doc,
+    url: row?.url ? absolute(row.url) : null,
+    _urlPath: row?.path ?? null,
+    _slug: row?.slug ?? null
+  };
 };
 
 let ensured: Promise<void> | undefined;

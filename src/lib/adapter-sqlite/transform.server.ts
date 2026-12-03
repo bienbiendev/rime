@@ -3,6 +3,7 @@ import type { DocumentRows } from '#lib/core/adapter.js';
 import type { Config } from '#lib/core/config/types.js';
 import type { GenericBlock, PrototypeSlug, RawDoc } from '#lib/core/prototype/types.js';
 import type { ConfigContext } from '#lib/core/rime.server.js';
+import { absolute } from '#lib/core/routes/util.js';
 import type { Dic } from '#lib/util/types.js';
 import { getTableColumns } from 'drizzle-orm';
 import { flatten } from 'flat';
@@ -179,10 +180,11 @@ export const createTransformHandle = <const C extends Config>(args: {
     }
 
     // The document's address in the locale read: `url`, and for a page `_urlPath` and `_slug`.
-    // Not `_path`, which an upload collection already names.
+    // Not `_path`, which an upload collection already names. The url is stored without its
+    // origin: '/en/about' -> 'https://site.com/en/about'
     if (tableNamePaths in doc) {
       const [address] = (doc[tableNamePaths] as Dic[] | undefined) ?? [];
-      base.url = address?.url ?? null;
+      base.url = address?.url ? absolute(address.url) : null;
       if (configCtx.getBySlug(slug).type === 'collection') {
         base._urlPath = address?.path ?? null;
         base._slug = address?.slug ?? null;

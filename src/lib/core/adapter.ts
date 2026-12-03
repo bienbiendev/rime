@@ -333,12 +333,13 @@ export interface RelationsHandle {
  * with no parent.
  *
  * ```
- * { ownerId: 'web', locale: 'en', slug: 'web', path: 'services/web', url: 'https://site.test/en/services/web' }
- * { ownerId: 'i1', locale: 'en', slug: 'infos', path: 'infos', url: 'https://site.test/en/about' }
+ * { ownerId: 'web', locale: 'en', slug: 'web', path: 'services/web', url: '/en/services/web' }
+ * { ownerId: 'i1', locale: 'en', slug: 'infos', path: 'infos', url: '/en/about' }
  * ```
  *
  * `locale` is `''` when the config has no localization. `path` is the slugs from the top page down
- * to this one; the adapter keeps it in step when a slug changes or a page moves.
+ * to this one; the adapter keeps it in step when a slug changes or a page moves. `url` has no
+ * origin: a document's `url` is `absolute(url)`.
  */
 export type PathRow = {
   ownerId: string;

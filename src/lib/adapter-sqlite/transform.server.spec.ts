@@ -4,6 +4,8 @@ import { logger } from '#lib/core/logger.server.js';
 import { baseTableName, tableName } from './naming.server.js';
 import { createTransformHandle, resolveRelationTarget } from './transform.server.js';
 
+vi.mock('$app/env/public', () => ({ SITE_URL: 'https://site.com' }));
+
 describe('resolveRelationTarget', () => {
   it('reads a slug that contains Id back whole', () => {
     const row = resolveRelationTarget({
@@ -34,15 +36,15 @@ describe('rows', () => {
   const configCtx = { getBySlug: (slug: string) => configs[slug] } as any;
   const { rows } = createTransformHandle({ configCtx, tables: {} });
 
-  /** The row a read joins from the paths table of `slug`. */
+  /** The row a read joins from the paths table of `slug`: its url is stored without its origin. */
   const withAddress = (slug: string, address: Record<string, string>) =>
     ({
       id: 'd1',
       [tableName({ owner: baseTableName(slug), child: { kind: 'paths' } })]: [address]
     }) as any;
 
-  it("gives an area's document its url alone", async () => {
-    const doc = withAddress('infos', { slug: 'infos', path: 'infos', url: 'https://site.com/fr' });
+  it("gives an area's document its url alone, on SITE_URL", async () => {
+    const doc = withAddress('infos', { slug: 'infos', path: 'infos', url: '/fr' });
     const { base } = await rows({ doc, slug: 'infos' as any });
     expect(base.url).toBe('https://site.com/fr');
     expect(base).not.toHaveProperty('_urlPath');
@@ -53,7 +55,7 @@ describe('rows', () => {
     const doc = withAddress('pages', {
       slug: 'web',
       path: 'services/web',
-      url: 'https://site.com/web'
+      url: '/web'
     });
     const { base } = await rows({ doc, slug: 'pages' as any });
     expect(base).toMatchObject({

@@ -5,6 +5,7 @@ import type { Dic } from '#lib/util/types.js';
 import { describe, expect, it, vi } from 'vitest';
 import { updateSlugById } from './update-slug-by-id.js';
 
+vi.mock('$app/env/public', () => ({ SITE_URL: 'https://site.com' }));
 vi.mock('#lib/core/prototype/shared/url/refresh.server.js', () => ({
   refreshUrls: async () => {}
 }));
@@ -33,8 +34,8 @@ const setup = (args: { $hooks: Dic; mayUpdate?: boolean }) => {
       rime: { collection: () => ({ system: () => collection }), adapter: { paths } }
     }
   };
-  const run = () =>
-    updateSlugById({ id: 'p1', slug: 'new', locale: 'en', ctx: { config, event } as any });
+  const run = (slug = 'new') =>
+    updateSlugById({ id: 'p1', slug, locale: 'en', ctx: { config, event } as any });
   return { run, page };
 };
 
@@ -62,5 +63,11 @@ describe('updateSlugById', () => {
     expect(calls[0].doc.url).toBe('/new');
     expect(calls[0].context.originalDoc).toBe(page);
     expect(calls[0].operation).toBe('update');
+  });
+
+  it('answers the row with its stored url on SITE_URL, changed or not', async () => {
+    const { run } = setup({ $hooks: {} });
+    expect(await run('new')).toMatchObject({ path: 'old', url: 'https://site.com/old' });
+    expect(await run('old')).toMatchObject({ path: 'old', url: 'https://site.com/old' });
   });
 });

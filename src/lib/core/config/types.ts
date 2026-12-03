@@ -166,8 +166,13 @@ type PrototypeConfig<S extends string = string> = {
  * ```
  *
  * A pure, synchronous function of these: the url is stored when a page is saved or moved, and
- * found by, so it has to come from nothing else. A relative url is made absolute against
- * `SITE_URL`.
+ * found by, so it has to come from nothing else. Its origin is not stored: a document's `url` is
+ * the answer's path on `SITE_URL`.
+ *
+ * ```ts
+ * // SITE_URL=https://site.com
+ * // $url answers '/en/about' or 'https://any.host/en/about' -> doc.url 'https://site.com/en/about'
+ * ```
  */
 type UrlArgs<Doc> = {
   /** The slugs from the top page down to this one; empty for an area. */

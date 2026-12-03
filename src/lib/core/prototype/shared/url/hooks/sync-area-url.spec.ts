@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { refreshAreaUrls } from '../area.server.js';
 
+vi.mock('$app/env/public', () => ({ SITE_URL: 'https://site.com' }));
+// The rows hold each url as it is stored, without its origin
 vi.mock('../area.server.js', () => ({
   refreshAreaUrls: vi.fn(async () => [
-    { ownerId: 'i1', locale: 'fr', url: 'https://site.com/fr/about' },
-    { ownerId: 'i1', locale: 'en', url: 'https://site.com/en/about' }
+    { ownerId: 'i1', locale: 'fr', url: '/fr/about' },
+    { ownerId: 'i1', locale: 'en', url: '/en/about' }
   ])
 }));
 
@@ -19,7 +21,7 @@ const run = (params: Record<string, unknown>) =>
   } as any);
 
 describe('syncAreaUrl', () => {
-  it('writes the url in every locale and answers the document with its own', async () => {
+  it('writes the url in every locale and answers the document with its own, on SITE_URL', async () => {
     vi.mocked(refreshAreaUrls).mockClear();
     const result = await run({ locale: 'en' });
     expect(refreshAreaUrls).toHaveBeenCalledOnce();

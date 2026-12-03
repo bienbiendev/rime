@@ -1,5 +1,6 @@
 import type { BuiltArea } from '#lib/core/config/types.js';
 import { Hooks } from '#lib/core/pipeline/define-hook.js';
+import { absolute } from '#lib/core/routes/util.js';
 import { refreshAreaUrls } from '../area.server.js';
 
 /**
@@ -11,6 +12,6 @@ export const syncAreaUrl = Hooks.afterUpdate<'generic'>(async function syncAreaU
   if (context.params.autoSave) return args;
   const rows = await refreshAreaUrls({ event, config: args.config as BuiltArea });
   const locale = (doc.locale as string | undefined) ?? '';
-  const url = rows.find((row) => row.locale === locale)?.url ?? null;
-  return { ...args, doc: { ...doc, url } };
+  const stored = rows.find((row) => row.locale === locale)?.url;
+  return { ...args, doc: { ...doc, url: stored ? absolute(stored) : null } };
 });

@@ -29,6 +29,15 @@ export function absolute(path: string): string {
   return `${SITE_URL.replace(/\/+$/, '')}${path}`;
 }
 
+/**
+ * A url without its origin: the inverse of `absolute`. A path is answered as it is.
+ * @example
+ * relative('https://site.com/en/about') // -> /en/about
+ */
+export function relative(url: string): string {
+  return url.replace(/^https?:\/\/[^/]+/i, '');
+}
+
 /** `/api` and the paths under it: `/api/pages` is one, `/apiary` is not. */
 export function isApiPathname(pathname: string): boolean {
   return pathname === API_PREFIX || pathname.startsWith(`${API_PREFIX}/`);

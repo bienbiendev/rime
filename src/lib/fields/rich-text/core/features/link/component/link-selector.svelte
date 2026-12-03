@@ -1,6 +1,6 @@
 <script lang="ts">
   import validate from '#lib/core/fields/validate.js';
-  import { absolute, apiUrl } from '#lib/core/routes/util.js';
+  import { absolute, apiUrl, relative } from '#lib/core/routes/util.js';
   import IconButton from '#lib/fields/rich-text/component/bubble-menu/icon-button/icon-button.svelte';
   import Button from '#lib/panel/components/ui/button/button.svelte';
   import PickDialog from '../../pick-dialog.svelte';
@@ -226,7 +226,7 @@
   label={(item) => item.title}
   onPick={(item) => {
     // https://site.com/about -> /about
-    value = item.url.replace(absolute(''), '');
+    value = relative(item.url);
     resourceDialogOpen = false;
     onSubmit();
   }}

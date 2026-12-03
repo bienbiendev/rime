@@ -37,6 +37,14 @@ const products__versions = sqliteTable('products__versions', {
   ownerId: text('owner_id'),
   title: text('title')
 });
+// `products` has `$url`: one address per page and per locale, its url stored without its origin
+const products__$paths = sqliteTable('products__$paths', {
+  id: text('id').primaryKey(),
+  ownerId: text('owner_id'),
+  locale: text('locale'),
+  path: text('path'),
+  url: text('url')
+});
 const tags = sqliteTable('tags', { id: text('id').primaryKey(), name: text('name') });
 // A versioned `categories`: its `title` lives on its versions table
 const categories = sqliteTable('categories', { id: text('id').primaryKey() });
@@ -64,6 +72,7 @@ const tables = {
   products__$$locales,
   products__$relations,
   products__versions,
+  products__$paths,
   tags,
   categories,
   categories__versions,
@@ -76,6 +85,7 @@ const MIGRATION = [
   'CREATE TABLE `products__$$locales` (`id` text PRIMARY KEY, `owner_id` text, `locale` text, `slug` text)',
   'CREATE TABLE `products__$relations` (`id` text PRIMARY KEY, `path` text, `position` integer, `owner_id` text, `tags_id` text, `categories_id` text)',
   'CREATE TABLE `products__versions` (`id` text PRIMARY KEY, `owner_id` text, `title` text)',
+  'CREATE TABLE `products__$paths` (`id` text PRIMARY KEY, `owner_id` text, `locale` text, `path` text, `url` text)',
   'CREATE TABLE `tags` (`id` text PRIMARY KEY, `name` text)',
   'CREATE TABLE `categories` (`id` text PRIMARY KEY)',
   'CREATE TABLE `categories__versions` (`id` text PRIMARY KEY, `owner_id` text, `title` text)',
@@ -122,6 +132,8 @@ let db: ReturnType<typeof drizzle>;
  *
  * And three versions: v1 and v2 of p1, v3 of p2. The categories' titles are on their versions:
  * c1 'News' then 'News, renamed', c2 'Sport'.
+ *
+ * And three addresses: p1 at `/en/chair` and `/fr/chaise`, p2 at `/en/table`.
  */
 beforeAll(async () => {
   const file = join(mkdtempSync(join(tmpdir(), 'rime-where-')), 'test.sqlite');
@@ -162,6 +174,11 @@ beforeAll(async () => {
     { id: 'v1', ownerId: 'p1', title: 'Chair, first' },
     { id: 'v2', ownerId: 'p1', title: 'Chair, second' },
     { id: 'v3', ownerId: 'p2', title: 'Table' }
+  ]);
+  await db.insert(products__$paths).values([
+    { id: 'a1', ownerId: 'p1', locale: 'en', path: 'chair', url: '/en/chair' },
+    { id: 'a2', ownerId: 'p1', locale: 'fr', path: 'chaise', url: '/fr/chaise' },
+    { id: 'a3', ownerId: 'p2', locale: 'en', path: 'table', url: '/en/table' }
   ]);
   await db.insert(items).values([
     { id: 'i1', code: '007', at: new Date('2024-01-01') },
@@ -404,6 +421,35 @@ describe('a relation with many values', () => {
     expect(await idsWhere({ 'category.title': { equals: 'Sport' } })).toEqual(['p3']);
     expect(await idsWhere({ 'category.title': { equals: 'News, renamed' } })).toEqual(['p1']);
     expect(await idsWhere({ 'category.title': { like: 'News' } })).toEqual(['p1']);
+  });
+});
+
+describe('the url of a page, stored without its origin', () => {
+  test('a url is found with its origin or without, in the locale read', async () => {
+    expect(await idsWhere({ url: { equals: 'https://site.com/en/chair' } }, 'en')).toEqual(['p1']);
+    expect(await idsWhere({ url: { equals: '/en/chair' } }, 'en')).toEqual(['p1']);
+    expect(await idsWhere({ url: { equals: 'https://site.com/en/chair' } }, 'fr')).toEqual([]);
+    expect(await idsWhere({ url: { not_equals: 'https://site.com/en/chair' } }, 'en')).toEqual([
+      'p2'
+    ]);
+  });
+
+  test('each url of a list loses its origin', async () => {
+    const list = 'https://site.com/en/chair,https://site.com/en/table';
+    expect(await idsWhere({ url: { in_array: list } }, 'en')).toEqual(['p1', 'p2']);
+    expect(
+      await idsWhere({ url: { in_array: ['https://site.com/en/chair', '/en/table'] } }, 'en')
+    ).toEqual(['p1', 'p2']);
+    expect(await idsWhere({ url: { not_in_array: list } }, 'en')).toEqual([]);
+  });
+
+  test('like takes the start of a url, or a part of its path', async () => {
+    expect(await idsWhere({ url: { like: 'https://site.com/en/' } }, 'en')).toEqual(['p1', 'p2']);
+    expect(await idsWhere({ url: { like: 'chai' } }, 'fr')).toEqual(['p1']);
+  });
+
+  test('_urlPath is compared as sent', async () => {
+    expect(await idsWhere({ _urlPath: { equals: 'chair' } }, 'en')).toEqual(['p1']);
   });
 });
 

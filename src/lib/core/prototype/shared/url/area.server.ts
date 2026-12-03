@@ -10,7 +10,7 @@ import { addressLocales } from './locales.server.js';
  *
  * ```ts
  * // infos: $url: ({ locale }) => `${SITE_URL}/${locale}/about`
- * await refreshAreaUrls({ event, config }); // [{ ownerId, locale: 'fr', url: '…/fr/about' }, { …, locale: 'en' }]
+ * await refreshAreaUrls({ event, config }); // [{ ownerId, locale: 'fr', url: '/fr/about' }, { …, locale: 'en' }]
  * ```
  */
 export const refreshAreaUrls = async (args: { event: RequestEvent; config: BuiltArea }) => {

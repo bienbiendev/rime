@@ -2,14 +2,15 @@ import { SITE_URL } from '$app/env/public';
 import type { BuiltArea, BuiltCollection } from '#lib/core/config/types.js';
 import { RimeError } from '#lib/core/errors/index.js';
 import type { GenericDoc } from '#lib/core/prototype/types.js';
+import { relative } from '#lib/core/routes/util.js';
 import { slugify } from '#lib/util/string.js';
 
 /**
- * A page's url: `$url` with its path, slug, locale and document, made absolute against
- * `SITE_URL`.
+ * A page's url as it is stored: `$url` with its path, slug, locale and document, without its
+ * origin.
  *
  * ```ts
- * formatUrl({ config, doc, path: 'services/web', locale: 'en' }) // 'https://site.test/en/services/web'
+ * formatUrl({ config, doc, path: 'services/web', locale: 'en' }) // '/en/services/web'
  * formatUrl({ config, doc, path: '', locale: '' })                // an area: no path, no slug
  * ```
  */
@@ -25,7 +26,7 @@ export const formatUrl = (args: {
   if (typeof url !== 'string') {
     throw new RimeError(RimeError.CONFIG_ERROR, `$url of ${config.slug} must answer a string`);
   }
-  return new URL(url, SITE_URL).href;
+  return relative(new URL(url, SITE_URL).href);
 };
 
 /** A slug made from any text: `'Web design!'` -> `'web-design'`. Empty when nothing is left. */

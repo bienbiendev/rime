@@ -4,6 +4,7 @@ import type { FieldBuilder } from '#lib/core/fields/builders/field-builder.js';
 import { getFieldAtPath } from '#lib/core/fields/util.js';
 import { logger } from '#lib/core/logger.server.js';
 import type { ConfigContext } from '#lib/core/rime.server.js';
+import { relative } from '#lib/core/routes/util.js';
 import { isRelationField, type RelationFieldBuilder } from '#lib/fields/relation/index.js';
 import { type GetRegisterType } from '#lib/index.js';
 import { isObjectLiteral } from '#lib/util/object.js';
@@ -168,18 +169,28 @@ export const buildWhereParam = ({
    * `url` or `_urlPath` of a collection with `$url`: its pages found by url or by path through
    * its paths table, in the locale read. A versions table is matched through its `ownerId`, like
    * any base-row filter.
+   *
+   * A url is stored without its origin, so each url sent loses its own:
+   *
+   * ```ts
+   * // { url: { in_array: 'https://site.com/a,https://site.com/b' } } is compared with '/a,/b'
+   * ```
    */
-  const pathsCondition = ({ column, compare }: Condition) => {
+  const pathsCondition = ({ column, operator, rawValue, compare }: Condition) => {
     if (!pathsTable || (column !== 'url' && column !== '_urlPath')) return undefined;
+    let matches;
+    if (column === 'url') {
+      const sent = Array.isArray(rawValue)
+        ? rawValue.map(String).map(relative)
+        : String(rawValue).split(',').map(relative).join(',');
+      matches = getConditionMembers({ url: { [operator]: sent } }).compare(pathsTable.url);
+    } else {
+      matches = compare(pathsTable.path);
+    }
     const owners = db
       .select({ id: pathsTable.ownerId })
       .from(pathsTable)
-      .where(
-        and(
-          eq(pathsTable.locale, locale ?? ''),
-          compare(column === 'url' ? pathsTable.url : pathsTable.path)
-        )
-      );
+      .where(and(eq(pathsTable.locale, locale ?? ''), matches));
     return inArray(isShadow ? table.ownerId : table.id, owners);
   };
 

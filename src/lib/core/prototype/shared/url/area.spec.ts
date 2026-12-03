@@ -69,8 +69,8 @@ describe('refreshAreaUrls', () => {
     const rows = await refreshAreaUrls({ event, config });
 
     const expected = [
-      { ownerId: 'i1', locale: 'fr', url: 'https://site.com/fr/contact' },
-      { ownerId: 'i1', locale: 'en', url: 'https://site.com/en/about' }
+      { ownerId: 'i1', locale: 'fr', url: '/fr/contact' },
+      { ownerId: 'i1', locale: 'en', url: '/en/about' }
     ];
     expect(paths.setUrls).toHaveBeenCalledOnce();
     expect(paths.setUrls).toHaveBeenCalledWith({ slug: 'infos', rows: expected });

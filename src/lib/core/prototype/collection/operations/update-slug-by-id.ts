@@ -6,6 +6,7 @@ import type { PrototypeApiContext } from '#lib/core/prototype/define.js';
 import { toSlug } from '#lib/core/prototype/shared/url/format.server.js';
 import { refreshUrls } from '#lib/core/prototype/shared/url/refresh.server.js';
 import type { CollectionSlug, GenericDoc } from '#lib/core/prototype/types.js';
+import { absolute } from '#lib/core/routes/util.js';
 
 export type UpdateSlugByIdArgs = {
   id: string;
@@ -60,7 +61,7 @@ export const updateSlugById = async (args: Args): Promise<PathRow> => {
 
   const [current] = await rime.adapter.paths.get({ slug: config.slug, ownerId: id, locale });
   if (!current) throw new RimeError(RimeError.NOT_FOUND);
-  if (current.slug === value) return current;
+  if (current.slug === value) return { ...current, url: current.url && absolute(current.url) };
 
   const parentId = (page._parent as string | null | undefined) ?? null;
   const taken = await rime.adapter.paths.siblingSlugs({ slug: config.slug, locale, parentId });
@@ -84,5 +85,5 @@ export const updateSlugById = async (args: Args): Promise<PathRow> => {
   });
 
   const [updated] = await rime.adapter.paths.get({ slug: config.slug, ownerId: id, locale });
-  return updated;
+  return { ...updated, url: updated.url && absolute(updated.url) };
 };
