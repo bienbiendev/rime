@@ -1,5 +1,17 @@
 # rimecms
 
+## 1.7.0
+
+### Minor Changes
+
+- Breaking Change: `rime build` no longer takes `-s` (`--with-static`), and the `app/index.js` it writes no longer serves `app/static`. `static/` is part of the build, and the uploads are in `storage/`, which `-w` copies. Remove `-s` from a deploy command: `rime build -s` now stops on an unknown option. A file added to `app/static` on the server is no longer served: add it to `static/` and build again. `app/index.js` no longer imports `serve-static`, so the printed install line is `npm install sharp`, and an app can uninstall `serve-static` after its next `rime build`. `app/index.js` stays the server to run: it gives SvelteKit the origin of `SITE_URL`, which `build/index.js` alone does not read.
+
+- Breaking Change: a page's url is stored without its origin (`/en/about`), so a database moved to another host, or an app whose `SITE_URL` changes, answers every `url` and every document link on the current `SITE_URL`. Nothing changes in the API: `doc.url` is the full url, and `where[url][equals]=https://site.com/en/about` finds the page. A database filled by an earlier version holds full urls, which are now read with the host twice: run one statement per `__$paths` table, `UPDATE "pages__$paths" SET url = substr(url, instr(substr(url, 9), '/') + 8) WHERE url LIKE 'http%';`. The origin of a `$url` answer is no longer kept: a `$url` that answered another host is read on `SITE_URL`. A database adapter gets the url without its origin in `setUrls` and answers it so in a `PathRow`; it puts `SITE_URL` in front of a document's `url` and drops the origin from the value of a `url` filter.
+
+### Patch Changes
+
+- Changed: the production `.env` that `rime env` and `rime build -e` write carries the note on `BODY_SIZE_LIMIT` on its own line, so a loader that keeps inline comments reads `10485760` and not the note with it.
+
 ## 1.6.4
 
 ### Patch Changes
