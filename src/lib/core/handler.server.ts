@@ -20,7 +20,8 @@ function logResponse(event: RequestEvent, status: number) {
 
 /**
  * The first handle: puts the request's `rime` on `event.locals`, gives every `$url` page its
- * address once per process, and logs the status of every response.
+ * address once per process, logs the status of every response, and marks every panel response
+ * `noindex, nofollow`.
  */
 function createCMSHandler<const C extends Config>(rime: Rime<C>) {
   const handleCMS: Handle = async ({ event, resolve }) => {
@@ -35,6 +36,11 @@ function createCMSHandler<const C extends Config>(rime: Rime<C>) {
       throw err;
     });
     logResponse(event, response.status);
+    // A panel page stays out of search results, sign-in, forgot-password and reset-password
+    // included: `routes.isPanel` leaves those three out
+    if (event.params.panel !== undefined) {
+      response.headers.set('x-robots-tag', 'noindex, nofollow');
+    }
     return response;
   };
 

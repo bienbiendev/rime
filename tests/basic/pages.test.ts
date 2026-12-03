@@ -176,6 +176,16 @@ test.describe('Login form', () => {
   });
 });
 
+test('A panel page asks search engines to leave it out, a front page does not', async ({
+  request
+}) => {
+  const signInPage = await request.get(panelPath('sign-in'));
+  expect(signInPage.headers()['x-robots-tag']).toBe('noindex, nofollow');
+
+  const frontPage = await request.get(BASE_URL);
+  expect(frontPage.headers()['x-robots-tag']).toBeUndefined();
+});
+
 test.describe('Admin panel', () => {
   test('Should visit all collections', async ({ page }) => {
     await loginAs(page, ADMIN_EMAIL, PASSWORD);
