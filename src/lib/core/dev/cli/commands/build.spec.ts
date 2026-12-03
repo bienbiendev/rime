@@ -1,5 +1,5 @@
 import { spawnSync } from 'child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -27,7 +27,7 @@ vi.mock('#lib/core/constants.server.js', async (original) => {
   return { ...(await original<object>()), RIME_DEV_CACHE_DIR: cache };
 });
 
-/** A project with a static folder, a database and an upload, as the build sees it. */
+/** A project with a database and an upload, as the build sees it. */
 let root: string;
 const cwd = process.cwd();
 beforeEach(() => {
@@ -38,7 +38,6 @@ beforeEach(() => {
   };
   write('package.json');
   write('drizzle.config.ts');
-  write('static/favicon.png');
   write('storage/sqlite/app.sqlite');
   write('storage/uploads/medias/photo.jpg');
   process.chdir(root);
@@ -59,24 +58,21 @@ describe('rime build', () => {
 
     expect(exists('app/storage/sqlite/app.sqlite')).toBe(true);
     expect(exists('app/storage/uploads/medias/photo.jpg')).toBe(true);
-    expect(exists('app/static')).toBe(false);
+    expect(exists('app/index.js')).toBe(true);
   });
 
-  it('copies static/ alone with --with-static', async () => {
-    await build({ withStatic: true });
+  it('leaves storage/ out with no flag', async () => {
+    await build({});
 
-    expect(exists('app/static/favicon.png')).toBe(true);
+    expect(exists('app/index.js')).toBe(true);
     expect(exists('app/storage')).toBe(false);
   });
 
-  it('packs the app with no static/, with --with-static', async () => {
-    rmSync(join(root, 'static'), { recursive: true });
-    vi.spyOn(logger, 'warn').mockImplementation(() => {});
+  it('writes a server that imports the build and nothing to install', async () => {
+    await build({});
 
-    await build({ withStatic: true });
-
-    expect(exists('app/index.js')).toBe(true);
-    expect(exists('app/static')).toBe(false);
+    const imports = readFileSync(join(root, 'app/index.js'), 'utf-8').match(/from '(.+)'/g);
+    expect(imports).toEqual(["from 'node:http'", "from './build/handler.js'"]);
   });
 
   it('packs nothing when the adapter writes no ./build', async () => {

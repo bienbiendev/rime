@@ -307,9 +307,9 @@ run_pass() {
   rm -f vite.config.ts.bak
   grep -q "sourcemap: true" vite.config.ts || { echo "could not turn source maps on in vite.config.ts"; exit 1; }
   case "$pm" in
-    npm) npx rime build -w -e -s ;;
-    pnpm) pnpm exec rime build -w -e -s ;;
-    bun) bunx rime build -w -e -s ;;
+    npm) npx rime build -w -e ;;
+    pnpm) pnpm exec rime build -w -e ;;
+    bun) bunx rime build -w -e ;;
   esac
   # -w ships storage/: the dev pass's database and its upload
   [[ -f app/storage/sqlite/consumer.sqlite ]] || { echo "rime build -w left no app/storage/sqlite/consumer.sqlite"; exit 1; }
@@ -339,9 +339,9 @@ run_pass() {
   fi
 
   case "$pm" in
-    npm) npm install serve-static sharp ;;
-    pnpm) pnpm add serve-static sharp ;;
-    bun) bun add serve-static sharp ;;
+    npm) npm install sharp ;;
+    pnpm) pnpm add sharp ;;
+    bun) bun add sharp ;;
   esac
 
   # envProduction() must carry RIME_PANEL_ROUTE through, or _live preview URLs silently fall

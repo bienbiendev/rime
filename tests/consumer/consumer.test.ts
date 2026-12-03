@@ -126,7 +126,7 @@ test('sign in, create a page, create a staff member, no errors', async ({ page }
   await page.waitForLoadState('networkidle');
   await expect(page.locator('.rz-aria__last')).toHaveText(staffEmail);
 
-  // Create a media (exercises sharp processing + serve-static). An upload collection's page
+  // Create a media (exercises sharp processing and the upload route). An upload collection's page
   // offers the bulk upload, no link to the single form: that form is reached by its address,
   // once the list page has settled.
   await nav.locator(`a[href="${panelPath('medias')}"]`).click();

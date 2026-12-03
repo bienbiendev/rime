@@ -76,8 +76,8 @@ export const productionEnv = (): EnvBlock[] => [
     }
   },
   {
-    comment: ['MISC'],
-    values: { BODY_SIZE_LIMIT: '10485760 # 10(MB) * 1024 * 1024 = 10485760 bytes' }
+    comment: ['MISC', '10(MB) * 1024 * 1024 = 10485760 bytes'],
+    values: { BODY_SIZE_LIMIT: '10485760' }
   }
 ];
 

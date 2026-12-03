@@ -42,7 +42,6 @@ program
 program
   .command('build')
   .option('-e, --with-env', 'Create the /app/.env file from the production template', false)
-  .option('-s, --with-static', 'Copy the static directory', false)
   .option('-w, --with-storage', 'Copy storage/: the database and the uploads', false)
   .action(action(async (args) => (await import('./commands/build.js')).build(args)));
 

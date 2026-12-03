@@ -486,8 +486,8 @@ bench_prod() {
   stop_dev
 
   log "[$label] Build"
-  # A release with --with-storage copies the database with -w, one without it with -d. Releases
-  # before --with-static have no static copy; the bench needs no static file either way.
+  # A release with --with-storage copies the database with -w, one without it with -d. -s goes
+  # to the releases that have --with-static; the bench needs no static file either way.
   local build_flags=(-e)
   if npx rime build --help 2>/dev/null | grep -q -- '--with-storage'; then
     build_flags+=(-w)
@@ -521,7 +521,7 @@ bench_prod() {
     fs.writeFileSync('./package.json', JSON.stringify(pkg, null, 2) + '\n');
   "
   # What this release's server needs, from its own next steps: polka and serve-static up to
-  # 0.29, serve-static since.
+  # 0.29, serve-static up to 1.6, neither since.
   local add_deps
   add_deps=$(grep -E '^[[:space:]]+(npm install|bun add) ' ../build.log | grep -v -e '--production' -e '--omit' | head -1 |
     sed -E 's/^[[:space:]]+//' || true)

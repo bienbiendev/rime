@@ -10,17 +10,17 @@ import { envProduction, nodeServer } from '../templates/build.js';
 
 const installCommands = {
   pnpm: {
-    addDeps: 'pnpm install sharp serve-static',
+    addDeps: 'pnpm install sharp',
     prodInstall: 'pnpm install --prod',
     runEnv: 'pnpm rime env'
   },
   npm: {
-    addDeps: 'npm install sharp serve-static',
+    addDeps: 'npm install sharp',
     prodInstall: 'npm install --omit=dev',
     runEnv: 'npx rime env'
   },
   bun: {
-    addDeps: 'bun add sharp serve-static',
+    addDeps: 'bun add sharp',
     prodInstall: 'bun install --production',
     runEnv: 'bunx rime env'
   }
@@ -28,14 +28,10 @@ const installCommands = {
 
 /**
  * Runs `vite build` and packs a deployable ./app: the build, package.json and an index.js server
- * (templates/build.ts). `withStorage` adds ./storage, `withStatic` ./static, `withEnv` a
- * production .env. Prints the commands to run next.
+ * (templates/build.ts). `withStorage` adds ./storage, `withEnv` a production .env. Prints the
+ * commands to run next.
  */
-export const build = async (args: {
-  withEnv?: boolean;
-  withStatic?: boolean;
-  withStorage?: boolean;
-}) => {
+export const build = async (args: { withEnv?: boolean; withStorage?: boolean }) => {
   const bun = usesBunScripts();
 
   // -w ships the database: refused while the adapter asks for a step first, `rime db:move` for a
@@ -94,15 +90,6 @@ export const build = async (args: {
       logger.debug('[✓] storage directory copied');
     } else {
       logger.warn('No storage directory to copy (skip)');
-    }
-  }
-
-  if (args.withStatic) {
-    if (existsSync('./static')) {
-      cpSync('./static', './app/static', { recursive: true });
-      logger.debug('[✓] static directory copied');
-    } else {
-      logger.warn('No static directory to copy (skip)');
     }
   }
 
