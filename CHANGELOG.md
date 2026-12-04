@@ -1,5 +1,23 @@
 # rimecms
 
+## 1.8.0
+
+### Minor Changes
+
+- Breaking Change: the read option `localeFallback: false` is now `ownValuesOnly: true`, on `find`, `findById`, `findByIds` and an area's `find`. It reads what the document wrote in the locale and nothing else, as before. A call that passed `localeFallback: false` passes `ownValuesOnly: true`; a call that passed `localeFallback: true` drops the option. A `beforeRead` hook reads it as `context.params.ownValuesOnly`, so a hook that fills a value the document does not hold can leave the document as it is. A database adapter gets `ownValuesOnly` in place of `localeFallback` in `find`, `findMany` and `transform.rows`.
+
+### Patch Changes
+
+- Fixed: in the panel, a document whose title field is a date is named by its day, `2026-11-03`, as `doc.title` is. The breadcrumb and `form.title` no longer hold a raw `Date`, they follow the day picked, and the list search finds the document by its day.
+
+- Added: on a localized config, a document read in a locale answers `_translations`, the locales it has been saved in, in the config's order: `['fr', 'en']`. It is the same whatever locale the document is read in. A locale enters the list at the first save in it that sends one of the document's own localized fields. A localized blocks, tree or relation field does not count, nor does a field of a block or tree item. A document saved in none answers the default locale alone. With versions, it is the list of the version read. Under a `select`, it is answered only when the `select` names it. A sitemap or a language switcher can leave out the locales a document was never written in. A database adapter answers it from `find` and `findMany`, and `transform.rows` puts it on `base`.
+
+- Changed: `rime init` adds `src/routes/(rime)` to .gitignore, next to the other files rime generates. A project that already commits the folder runs `git rm -r --cached "src/routes/(rime)"` once.
+
+- Added: every panel page, sign-in included, answers with `x-robots-tag: noindex, nofollow`, so a search engine leaves the panel out of its results.
+
+- Fixed: `event.locals.rime` types each plugin under its own name, whatever else the config's `plugins` list holds. With two plugins, `rime.seo.head(doc)` compiles without a cast, a plugin without `actions` reads `{}`, and an empty `plugins` list leaves `cache` and `sse` instead of typing the whole of `rime` as `never`.
+
 ## 1.7.0
 
 ### Minor Changes
