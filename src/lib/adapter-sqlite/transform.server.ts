@@ -191,6 +191,12 @@ export const createTransformHandle = <const C extends Config>(args: {
       }
     }
 
+    // The locales the document is written in, in the config's order: 'en,fr' -> ['fr', 'en']
+    if (typeof base._translations === 'string') {
+      const written = base._translations.split(',');
+      base._translations = configCtx.getLocalesCodes().filter((code) => written.includes(code));
+    }
+
     return { base, blocks, tree, relations };
   };
 
