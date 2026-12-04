@@ -145,6 +145,7 @@ export const init = async ({
       '/logs',
       '/storage',
       OUTPUT_DIR,
+      'src/routes/(rime)',
       'src/app.generated.d.ts',
       'src/rime.generated.d.ts',
       'src/rime.modules.generated.d.ts'

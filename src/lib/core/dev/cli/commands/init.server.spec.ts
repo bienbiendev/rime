@@ -101,6 +101,15 @@ describe('rime init', () => {
     expect(lines).toContain('src/rime.modules.generated.d.ts');
   });
 
+  it('ignores the generated route tree, once', async () => {
+    const init = await project({ '.gitignore': 'node_modules\n' });
+    await init({ name: 'shop' });
+    await init({ name: 'shop' });
+
+    const lines = readFileSync(join(root, '.gitignore'), 'utf8').split('\n');
+    expect(lines.filter((line) => line === 'src/routes/(rime)')).toHaveLength(1);
+  });
+
   it('adds an entry that a longer line starts with, and never one already there', async () => {
     const init = await project({ '.gitignore': '/storage-backup\n.cache-loader\n/logs\n' });
     await init({ name: 'shop' });
