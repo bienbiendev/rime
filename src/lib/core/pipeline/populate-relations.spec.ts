@@ -77,16 +77,16 @@ test('a system read reads its targets as rime, a caller read as the caller', asy
   expect(asCaller.calls.map((call) => call.system)).toEqual([false]);
 });
 
-test('the related documents are read with the fallback the read asked for', async () => {
+test('the related documents are read with their own values only when the read asked so', async () => {
   const { event, calls } = eventWith();
   const relations = [{ relationTo: 'pages', documentId: 'a', path: 'related' }];
 
   await populateRelations([rows(relations)] as any, {
     event,
     locale: 'fr',
-    localeFallback: false,
+    ownValuesOnly: true,
     depth: 1
   });
 
-  expect(calls.map((call: any) => call.localeFallback)).toEqual([false]);
+  expect(calls.map((call: any) => call.ownValuesOnly)).toEqual([true]);
 });

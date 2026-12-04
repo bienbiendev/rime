@@ -51,7 +51,7 @@ export const copyLocales = async (args: {
               locale,
               versionId: source.versionId,
               latest: source.latest,
-              localeFallback: false
+              ownValuesOnly: true
             })
         : await rime
             .area(config.slug as AreaSlug)
@@ -60,7 +60,7 @@ export const copyLocales = async (args: {
               locale,
               versionId: source.versionId,
               latest: source.latest,
-              localeFallback: false
+              ownValuesOnly: true
             });
 
     const configMap = buildConfigMap(sourceDoc, config.fields);

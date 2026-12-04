@@ -153,6 +153,11 @@ export type OperationContext<S extends DocType = 'raw'> = Dic & {
     query?: OperationQuery;
     /** The newest version rather than the published one — `PARAMS.LATEST`. */
     latest?: boolean;
+    /**
+     * The read asks for what the document itself wrote — `ReadArgs.ownValuesOnly`. A beforeRead
+     * hook that fills a value the document does not hold leaves the document as it is.
+     */
+    ownValuesOnly?: boolean;
     /** Make a new version from the selected row rather than write it — `PARAMS.FORK`. */
     fork?: boolean;
     /** The panel typing over a document. Set by the panel form actions only, never by REST. */

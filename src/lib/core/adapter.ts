@@ -106,7 +106,7 @@ export interface BaseHandle {
     offset?: number;
     locale?: string;
     /** See `find`. */
-    localeFallback?: boolean;
+    ownValuesOnly?: boolean;
     /**
      * The resolved references to join, by document path. Absent, every one; `select` narrows
      * further. A read hands down the ones its reader may see, so a join is never made for a
@@ -151,11 +151,11 @@ export interface CollectionHandle extends BaseHandle {
     select?: string[];
     locale?: string;
     /**
-     * Whether a field the locale has not written reads from the other locales, in the order the
-     * config gives. `true` unless said otherwise; `false` is the locale's own rows and nothing
-     * else, which is what a copy from one row to another reads.
+     * The locale's own rows and nothing else: a field the locale has not written stays empty
+     * instead of reading from the other locales, in the order the config gives. What a copy from
+     * one row to another reads.
      */
-    localeFallback?: boolean;
+    ownValuesOnly?: boolean;
     /** See `findMany`. */
     resolve?: string[];
     /**
@@ -236,7 +236,7 @@ export interface AreaHandle extends BaseHandle {
     select?: string[];
     locale?: string;
     /** See `CollectionHandle.find`. */
-    localeFallback?: boolean;
+    ownValuesOnly?: boolean;
     /** See `CollectionHandle.findMany`. */
     resolve?: string[];
     content?: OperationQuery;
@@ -420,7 +420,7 @@ export interface TransformHandle {
     slug: PrototypeSlug;
     locale?: string;
     /** See `CollectionHandle.find`. */
-    localeFallback?: boolean;
+    ownValuesOnly?: boolean;
   }): Promise<DocumentRows>;
 }
 

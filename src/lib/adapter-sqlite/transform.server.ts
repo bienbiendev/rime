@@ -64,10 +64,10 @@ export const createTransformHandle = <const C extends Config>(args: {
     doc: RawDoc;
     slug: PrototypeSlug;
     locale?: string;
-    localeFallback?: boolean;
+    ownValuesOnly?: boolean;
   }): Promise<DocumentRows> => {
-    const { slug, locale, localeFallback } = args;
-    const order = localeOrder(configCtx, locale, localeFallback) ?? [];
+    const { slug, locale, ownValuesOnly } = args;
+    const order = localeOrder(configCtx, locale, ownValuesOnly) ?? [];
 
     let doc: Dic = args.doc;
 

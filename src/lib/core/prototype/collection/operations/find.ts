@@ -18,7 +18,7 @@ export type FindArgs = {
   /** The newest version of each, whatever its status; the published one otherwise. */
   latest?: boolean;
   /** See `ReadArgs`. */
-  localeFallback?: boolean;
+  ownValuesOnly?: boolean;
 };
 
 type Args = FindArgs & { ctx: PrototypeApiContext<BuiltCollection> };
@@ -39,7 +39,7 @@ export const find = async <T extends GenericDoc>(args: Args): Promise<T[]> => {
     query,
     latest,
     select = [],
-    localeFallback
+    ownValuesOnly
   } = args;
   const { config, event, isSystemOperation } = ctx;
   const { rime } = event.locals;
@@ -54,7 +54,8 @@ export const find = async <T extends GenericDoc>(args: Args): Promise<T[]> => {
       locale,
       select,
       latest,
-      depth
+      depth,
+      ownValuesOnly
     }
   };
 
@@ -75,7 +76,7 @@ export const find = async <T extends GenericDoc>(args: Args): Promise<T[]> => {
     limit,
     offset,
     locale,
-    localeFallback,
+    ownValuesOnly,
     select,
     resolve: isSystemOperation ? undefined : readableReferences(config.fields, event.locals.user),
     // Which content row each document shows, from `versionsReadQuery`. The adapter `and`s it with
@@ -89,7 +90,7 @@ export const find = async <T extends GenericDoc>(args: Args): Promise<T[]> => {
     event,
     context,
     locale,
-    localeFallback,
+    ownValuesOnly,
     depth,
     select
   });

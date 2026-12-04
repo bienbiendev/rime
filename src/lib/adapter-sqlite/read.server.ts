@@ -33,8 +33,8 @@ type ReadArgs = {
   id?: string;
   select?: string[];
   locale?: string;
-  /** Whether an untranslated field reads from the other locales. `true` unless said otherwise. */
-  localeFallback?: boolean;
+  /** An untranslated field stays empty instead of reading from the other locales. */
+  ownValuesOnly?: boolean;
   /**
    * The resolved references to join, by document path — a `$references(slug, { resolve: true })`
    * field comes back as the document it points at only when its path is here. Every one when
@@ -63,11 +63,11 @@ type ReadArgs = {
  */
 export const readPrototype = async (
   { db, tables, configCtx }: DepsWithConfig,
-  { slug, id, select, resolve, locale, localeFallback, content, config, versions }: ReadArgs
+  { slug, id, select, resolve, locale, ownValuesOnly, content, config, versions }: ReadArgs
 ): Promise<Dic | undefined> => {
   const table = baseTableName(slug);
   const rootTable = tables[table];
-  const fallback = localeOrder(configCtx, locale, localeFallback);
+  const fallback = localeOrder(configCtx, locale, ownValuesOnly);
   // Cast because with a single registered area the slug type collapses to one literal and
   // Drizzle infers an over-precise per-table shape instead of the general one.
   const queryTable = (db.query as Record<string, any>)[table];
@@ -153,12 +153,12 @@ export const findManyPrototypes = async (
   args: FindManyArgs
 ): Promise<RawDoc[]> => {
   const { db, tables, configCtx } = deps;
-  const { select, resolve, sort, limit, offset, locale, localeFallback, config, versions } = args;
+  const { select, resolve, sort, limit, offset, locale, ownValuesOnly, config, versions } = args;
   // buildOrderByParam and buildWhereParam resolve fields against the config, so they take a
   // prototype slug. Registration guarantees this one is registered, hence is one.
   const slug = args.slug as PrototypeSlug;
   const table = baseTableName(slug);
-  const fallback = localeOrder(configCtx, locale, localeFallback);
+  const fallback = localeOrder(configCtx, locale, ownValuesOnly);
   // Which documents the list holds: the same filter `countPrototypes` counts with
   const where = documentsWhere(deps, args);
 
@@ -392,7 +392,7 @@ type FindManyArgs = {
   offset?: number;
   locale?: string;
   /** See `readPrototype`. */
-  localeFallback?: boolean;
+  ownValuesOnly?: boolean;
   /** See `readPrototype`. */
   resolve?: string[];
   /** Per document, which content row — see `readPrototype`. */

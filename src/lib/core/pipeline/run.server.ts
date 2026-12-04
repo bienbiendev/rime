@@ -247,7 +247,7 @@ type ReadArgs<S extends DocType> = {
   event: RequestEvent;
   context: OperationContext<S>;
   locale?: string | undefined;
-  localeFallback?: boolean;
+  ownValuesOnly?: boolean;
   depth?: number;
   select?: string[];
 };
@@ -261,7 +261,7 @@ type ReadArgs<S extends DocType> = {
 export const readDocuments = async <S extends DocType, T extends GenericDoc>(
   args: ReadArgs<S> & { raws: RawDoc[] }
 ): Promise<PromiseSettledResult<{ doc: T; context: OperationContext<S> }>[]> => {
-  const { raws, config, event, locale, localeFallback, depth = 0, select } = args;
+  const { raws, config, event, locale, ownValuesOnly, depth = 0, select } = args;
   const hasSelect = !!select && Array.isArray(select) && !!select.length;
 
   const rows = await Promise.allSettled(
@@ -270,7 +270,7 @@ export const readDocuments = async <S extends DocType, T extends GenericDoc>(
         doc: raw,
         slug: config.slug,
         locale,
-        localeFallback
+        ownValuesOnly
       })
     )
   );
@@ -282,7 +282,7 @@ export const readDocuments = async <S extends DocType, T extends GenericDoc>(
           {
             event,
             locale,
-            localeFallback,
+            ownValuesOnly,
             depth,
             isSystemOperation: args.context.isSystemOperation
           }

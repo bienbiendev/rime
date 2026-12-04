@@ -10,7 +10,7 @@ export const rowQuery = (ctx: PrototypeApiContext, args: ReadArgs) => {
   const { config, event, isSystemOperation } = ctx;
   return {
     locale: args.locale,
-    localeFallback: args.localeFallback,
+    ownValuesOnly: args.ownValuesOnly,
     select: args.select,
     resolve: isSystemOperation ? undefined : readableReferences(config.fields, event.locals.user),
     // `latest` and `versionId` are request parameters; which row they name is the feature's answer.

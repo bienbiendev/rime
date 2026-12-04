@@ -132,12 +132,12 @@ describe('rows, in a locale', () => {
     expect(en.base).toEqual({ id: 'd1', title: 'Home', summary: 'Welcome' });
   });
 
-  it('keeps to the locale read when the fallback is off', async () => {
+  it('keeps to the locale read when only its own values are asked', async () => {
     const { base } = await rows({
       doc: page(),
       slug: 'pages' as any,
       locale: 'fr',
-      localeFallback: false
+      ownValuesOnly: true
     });
     expect(base).toEqual({ id: 'd1', title: 'Accueil', summary: null });
   });

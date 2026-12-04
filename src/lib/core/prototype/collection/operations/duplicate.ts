@@ -54,7 +54,7 @@ export const duplicate = async (args: Args): Promise<string> => {
     locale: defaultLocale,
     versionId,
     latest,
-    localeFallback: false
+    ownValuesOnly: true
   });
 
   // A document first written in another locale has no value of its own here for a required

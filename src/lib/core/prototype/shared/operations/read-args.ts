@@ -7,8 +7,9 @@ export type ReadArgs = {
   /** The newest version, whatever its status; the published one otherwise. `PARAMS.LATEST`. */
   latest?: boolean;
   /**
-   * Whether a field the locale has not written reads from the other locales. `true` unless said
-   * otherwise; `false` is the locale's own rows, which is what a copy onto another row reads.
+   * Only what the document wrote in this locale: a field the locale has not written stays empty
+   * instead of reading from the other locales. What a copy onto another row reads. A beforeRead
+   * hook sees it as `context.params.ownValuesOnly`, to leave out a value it would fill in.
    */
-  localeFallback?: boolean;
+  ownValuesOnly?: boolean;
 };

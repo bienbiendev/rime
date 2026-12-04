@@ -21,9 +21,9 @@ describe('localeOrder', () => {
     expect(localeOrder(ctx(trilingual), 'en')).toEqual(['en', 'fr', 'de']);
   });
 
-  it('is the requested locale alone when fallback is off, by config or by the caller', () => {
+  it('is the requested locale alone when the config has no fallback, or the caller asks for own values', () => {
     expect(localeOrder(ctx({ ...trilingual, fallback: false }), 'de')).toEqual(['de']);
-    expect(localeOrder(ctx(trilingual), 'de', false)).toEqual(['de']);
+    expect(localeOrder(ctx(trilingual), 'de', true)).toEqual(['de']);
   });
 
   it('is nothing when the read names no locale, and the locale alone without localization', () => {

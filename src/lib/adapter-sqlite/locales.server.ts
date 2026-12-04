@@ -15,17 +15,17 @@ import { ROW_ADDRESS } from './columns.server.js';
  * has the blocks that were written in it, or none.
  *
  * `localization.fallback: false` cuts the list to the requested locale, and a read is one locale
- * only; so does a caller asking for the locale's own rows with `fallback: false`, as a copy from
+ * only; so does a caller asking for the locale's own rows with `ownValuesOnly`, as a copy from
  * one row to another does. `undefined` when the read names no locale.
  */
 export const localeOrder = (
   configCtx: ConfigContext,
   locale?: string,
-  fallback = true
+  ownValuesOnly = false
 ): string[] | undefined => {
   if (!locale) return undefined;
   const localization = configCtx.raw.localization;
-  if (!fallback || !localization || localization.fallback === false) return [locale];
+  if (ownValuesOnly || !localization || localization.fallback === false) return [locale];
   const order = [locale, localization.default, ...configCtx.getLocalesCodes()];
   return order.filter((code, index) => order.indexOf(code) === index);
 };

@@ -17,7 +17,7 @@ type Args = FindArgs & { ctx: PrototypeApiContext<BuiltArea> };
  * missing, which only a failed boot leaves.
  */
 export const find = async <T extends GenericDoc>(args: Args): Promise<T> => {
-  const { ctx, locale, depth, select, versionId, latest, localeFallback } = args;
+  const { ctx, locale, depth, select, versionId, latest, ownValuesOnly } = args;
   const { config, event, isSystemOperation } = ctx;
 
   let context: OperationContext<AreaSlug> = {
@@ -26,7 +26,8 @@ export const find = async <T extends GenericDoc>(args: Args): Promise<T> => {
       depth,
       select,
       versionId,
-      latest
+      latest,
+      ownValuesOnly
     },
     isSystemOperation
   };
@@ -49,7 +50,7 @@ export const find = async <T extends GenericDoc>(args: Args): Promise<T> => {
     event,
     context,
     locale,
-    localeFallback,
+    ownValuesOnly,
     depth,
     select
   });

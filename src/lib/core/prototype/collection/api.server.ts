@@ -142,14 +142,14 @@ class CollectionAPI<
       offset,
       latest,
       select,
-      localeFallback
+      ownValuesOnly
     } = args;
     // The locale the read runs in, for the key as for the read
     const locale = this.fallbackLocale(askedLocale);
 
     return this.cached(
       'collection.find',
-      { select, sort, depth, limit, offset, locale, latest, query, localeFallback },
+      { select, sort, depth, limit, offset, locale, latest, query, ownValuesOnly },
       () =>
         find<Doc>({
           ctx: this,
@@ -160,7 +160,7 @@ class CollectionAPI<
           limit,
           offset,
           latest,
-          localeFallback,
+          ownValuesOnly,
           locale
         })
     ) as Promise<WithRelationResolved<Doc, D>[]>;
@@ -215,7 +215,7 @@ class CollectionAPI<
   findById<D extends number = 0>(
     args: FindByIdArgs & { depth?: D }
   ): Promise<WithRelationResolved<Doc, D>> {
-    const { id, versionId, locale: askedLocale, select, latest, depth = 0, localeFallback } = args;
+    const { id, versionId, locale: askedLocale, select, latest, depth = 0, ownValuesOnly } = args;
 
     if (!id) {
       throw new RimeError(RimeError.NOT_FOUND);
@@ -226,7 +226,7 @@ class CollectionAPI<
 
     return this.cached(
       'collection.findById',
-      { id, versionId, select, depth, latest, locale, localeFallback },
+      { id, versionId, select, depth, latest, locale, ownValuesOnly },
       () =>
         findById<Doc>({
           ctx: this,
@@ -235,7 +235,7 @@ class CollectionAPI<
           select,
           depth,
           latest,
-          localeFallback,
+          ownValuesOnly,
           locale
         })
     ) as Promise<WithRelationResolved<Doc, D>>;
@@ -254,7 +254,7 @@ class CollectionAPI<
   findByIds<D extends number = 0>(
     args: FindByIdsArgs & { depth?: D }
   ): Promise<WithRelationResolved<Doc, D>[]> {
-    const { ids, locale, depth = 0, localeFallback, select } = args;
+    const { ids, locale, depth = 0, ownValuesOnly, select } = args;
 
     if (!ids.length) return Promise.resolve([]);
 
@@ -262,7 +262,7 @@ class CollectionAPI<
       ctx: this,
       ids,
       depth,
-      localeFallback,
+      ownValuesOnly,
       select,
       locale: this.fallbackLocale(locale)
     }) as Promise<WithRelationResolved<Doc, D>[]>;

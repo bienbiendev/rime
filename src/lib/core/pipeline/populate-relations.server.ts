@@ -31,13 +31,13 @@ export const populateRelations = async (
   args: {
     event: RequestEvent;
     locale?: string;
-    /** Whether a target missing in the locale reads in the default one, as the read asked. */
-    localeFallback?: boolean;
+    /** The targets are read with their own values only, as the read asked. */
+    ownValuesOnly?: boolean;
     depth: number;
     isSystemOperation?: boolean;
   }
 ): Promise<Populated> => {
-  const { event, locale, localeFallback, isSystemOperation } = args;
+  const { event, locale, ownValuesOnly, isSystemOperation } = args;
   // Every read goes down through here, so a read resolves `MAX_DEPTH` levels at most
   const depth = Math.min(args.depth, MAX_DEPTH);
   const groups = new Map<string, { slug: CollectionSlug; locale?: string; ids: Set<string> }>();
@@ -67,7 +67,7 @@ export const populateRelations = async (
         .findByIds({
           ids: [...group.ids],
           locale: group.locale ?? locale,
-          localeFallback,
+          ownValuesOnly,
           depth: depth - 1
         });
       for (const doc of docs) {

@@ -98,13 +98,13 @@ class AreaAPI<Doc extends GenericDoc> implements PrototypeApiContext<BuiltArea> 
   find<D extends number = 0>(
     args: FindArgs & { depth?: D } = {}
   ): Promise<WithRelationResolved<Doc, D>> {
-    const { locale: askedLocale, select = [], depth = 0, versionId, latest, localeFallback } = args;
+    const { locale: askedLocale, select = [], depth = 0, versionId, latest, ownValuesOnly } = args;
     // The locale the read runs in, for the key as for the read
     const locale = this.fallbackLocale(askedLocale);
 
     return this.cached(
       'area.find',
-      { select, versionId, depth, latest, locale, localeFallback },
+      { select, versionId, depth, latest, locale, ownValuesOnly },
       () =>
         find<Doc>({
           ctx: this,
@@ -112,7 +112,7 @@ class AreaAPI<Doc extends GenericDoc> implements PrototypeApiContext<BuiltArea> 
           versionId,
           depth,
           latest,
-          localeFallback,
+          ownValuesOnly,
           locale
         })
     ) as Promise<WithRelationResolved<Doc, D>>;

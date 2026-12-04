@@ -17,7 +17,7 @@ type Args = FindByIdArgs & { ctx: PrototypeApiContext<BuiltCollection> };
  * matches.
  */
 export const findById = async <T extends GenericDoc>(args: Args) => {
-  const { ctx, id, versionId, locale, depth, select, latest, localeFallback } = args;
+  const { ctx, id, versionId, locale, depth, select, latest, ownValuesOnly } = args;
   const { config, event, isSystemOperation } = ctx;
   const { rime } = event.locals;
 
@@ -28,7 +28,8 @@ export const findById = async <T extends GenericDoc>(args: Args) => {
       locale,
       depth,
       latest,
-      select
+      select,
+      ownValuesOnly
     },
     isSystemOperation
   };
@@ -54,7 +55,7 @@ export const findById = async <T extends GenericDoc>(args: Args) => {
     event,
     context,
     locale,
-    localeFallback,
+    ownValuesOnly,
     depth,
     select
   });

@@ -13,7 +13,7 @@ export type FindByIdsArgs = {
   locale?: string | undefined;
   depth?: number;
   /** See the collection's findById. */
-  localeFallback?: boolean;
+  ownValuesOnly?: boolean;
   /** The fields to read, as find's `select`. All of them when absent. */
   select?: string[];
 };
@@ -25,13 +25,16 @@ type Args = FindByIdsArgs & { ctx: PrototypeApiContext<BuiltCollection> };
  * is left out.
  */
 export const findByIds = async <T extends GenericDoc>(args: Args): Promise<T[]> => {
-  const { ctx, ids, locale, depth, localeFallback, select = [] } = args;
+  const { ctx, ids, locale, depth, ownValuesOnly, select = [] } = args;
   const { config, event, isSystemOperation } = ctx;
 
   // The beforeOperation chain findById runs, once per id, each run starting from the context the
   // one before returned: a read rule that looks at `id` answers for each document as it would one
   // at a time. A refusal leaves the id out; anything else throws.
-  let context: OperationContext<CollectionSlug> = { isSystemOperation, params: { locale, depth } };
+  let context: OperationContext<CollectionSlug> = {
+    isSystemOperation,
+    params: { locale, depth, ownValuesOnly }
+  };
   const readable: string[] = [];
   for (const id of ids) {
     const [error, result] = await trycatch(() =>
@@ -56,7 +59,7 @@ export const findByIds = async <T extends GenericDoc>(args: Args): Promise<T[]> 
     // `id` names the document on a versioned collection too: the adapter reads it as `ownerId`.
     query: { where: { id: { in_array: readable } } },
     locale,
-    localeFallback,
+    ownValuesOnly,
     select,
     resolve: isSystemOperation ? undefined : readableReferences(config.fields, event.locals.user),
     // The published row, as findById reads with no `latest` and no `versionId`.
@@ -67,9 +70,9 @@ export const findByIds = async <T extends GenericDoc>(args: Args): Promise<T[]> 
     raws: documentsRaw,
     config,
     event,
-    context: { ...context, params: { locale, depth, select } },
+    context: { ...context, params: { locale, depth, select, ownValuesOnly } },
     locale,
-    localeFallback,
+    ownValuesOnly,
     depth,
     select
   });
