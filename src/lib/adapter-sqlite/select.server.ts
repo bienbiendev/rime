@@ -1,9 +1,8 @@
-import { pathToDatabaseColumn, ROW_ADDRESS } from './columns.server.js';
-import type { GenericTable } from './types.server.js';
+import { pathToDatabaseColumn } from './columns.server.js';
 import type { NodeStorage } from '#lib/core/fields/builders/field-builder.js';
 import type { FormFieldBuilder } from '#lib/core/fields/builders/form-field-builder.js';
 import { getFieldAtPath, resolvedReferencesOf } from '#lib/core/fields/util.js';
-import { getColumns, sql, type SQL } from 'drizzle-orm';
+import { getColumns } from 'drizzle-orm';
 import { isRelationField } from '#lib/fields/relation/index.js';
 import type { BuiltArea, BuiltCollection } from '#lib/types.js';
 import type { Dic } from '#lib/util/types.js';
@@ -79,75 +78,6 @@ export const pathsJoin = (args: {
   if (select?.length && !select.some((path) => ADDRESS_PATHS.includes(path))) return {};
   return {
     [paths]: { where: { locale: locale ?? '' }, columns: { slug: true, path: true, url: true } }
-  };
-};
-
-/**
- * The `SELECT` of the locales in which the branch rows of `owners` hold a value, or nothing when
- * the branch has no value column. `''` and `NULL` are not values: a read falls back on them.
- */
-const writtenLocales = (branch: GenericTable, owners: SQL): SQL[] => {
-  const values = Object.entries(getColumns(branch))
-    .filter(([key]) => !ROW_ADDRESS.includes(key))
-    .map(([, column]) => sql`coalesce(${column}, '') <> ''`);
-  if (!values.length) return [];
-  return [
-    sql`SELECT ${branch.locale} FROM ${branch}
-      WHERE ${branch.ownerId} IN (${owners}) AND (${sql.join(values, sql` OR `)})`
-  ];
-};
-
-/**
- * The `extras` of a read of `table` that answer `_translations`: the locales its row is written
- * in, comma-separated in no set order, in one subquery. The default locale alone when it has
- * nothing localized written. `undefined` without localization, and under a `select` that does not
- * name it.
- *
- * ```ts
- * translationsExtras({ table: 'posts', tables, defaultLocale: 'fr' })
- * // { _translations: (owner) => sql`coalesce((SELECT group_concat(locale) FROM (…)), 'fr')` }
- * // a post written in fr and en -> 'en,fr'; a post with no localized value -> 'fr'
- * ```
- */
-export const translationsExtras = (args: {
-  table: TableName;
-  tables: Dic;
-  /** `configCtx.getDefaultLocale()`: `undefined` without localization. */
-  defaultLocale?: string;
-  select?: string[];
-}) => {
-  const { table, tables, defaultLocale, select } = args;
-  if (!defaultLocale) return undefined;
-  if (select?.length && !select.includes('_translations')) return undefined;
-
-  const branchOf = (name: TableName) => tables[tableName({ owner: name, branch: 'locales' })];
-  const children = [
-    ...childTableNames(table, 'blocks', tables),
-    ...childTableNames(table, 'tree', tables),
-    tableName({ owner: table, child: { kind: 'rels' } })
-  ].filter((name) => name in tables);
-
-  return {
-    _translations: (owner: GenericTable) => {
-      const parts: SQL[] = branchOf(table) ? writtenLocales(branchOf(table), sql`${owner.id}`) : [];
-      for (const name of children) {
-        const child = tables[name];
-        // A localized list or relation: each row is in one locale
-        if ('locale' in getColumns(child)) {
-          parts.push(sql`SELECT ${child.locale} FROM ${child}
-            WHERE ${child.ownerId} = ${owner.id} AND ${child.locale} IS NOT NULL`);
-        }
-        // The localized fields of a row, in the row's own locales branch
-        if (branchOf(name)) {
-          const rows = sql`SELECT ${child.id} FROM ${child} WHERE ${child.ownerId} = ${owner.id}`;
-          parts.push(...writtenLocales(branchOf(name), rows));
-        }
-      }
-      // Nothing localized, or nothing written in it: the default locale alone
-      if (!parts.length) return sql`${defaultLocale}`;
-      const written = sql`SELECT group_concat(locale) FROM (${sql.join(parts, sql` UNION `)})`;
-      return sql`coalesce((${written}), ${defaultLocale})`;
-    }
   };
 };
 

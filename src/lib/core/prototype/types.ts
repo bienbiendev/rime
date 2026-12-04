@@ -17,11 +17,6 @@ export type BaseDoc = {
   createdAt?: Date;
   locale?: string;
   url?: string | null;
-  /**
-   * The locales the document is written in, in config order: the default one alone when it is
-   * written in none. Not set without localization.
-   */
-  _translations?: string[];
   _prototype: Prototype;
   _type: PrototypeSlug;
   _live?: string;

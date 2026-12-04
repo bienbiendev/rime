@@ -142,15 +142,6 @@ describe('rows, in a locale', () => {
     expect(base).toEqual({ id: 'd1', title: 'Accueil', summary: null });
   });
 
-  it('lists the locales the read says the document is written in, in the config order', async () => {
-    const doc = { ...page(), _translations: 'en,fr' };
-    const { base } = await rows({ doc, slug: 'pages' as any, locale: 'en' });
-    expect(base._translations).toEqual(['fr', 'en']);
-
-    const without = await rows({ doc: page(), slug: 'pages' as any, locale: 'en' });
-    expect(without.base).not.toHaveProperty('_translations');
-  });
-
   it("merges a block's locales branch onto it, null where no locale has a value", async () => {
     const doc = {
       id: 'd1',
