@@ -67,13 +67,16 @@ type InferCorePlugins<C extends Config> = {
   ? { mailer: import('#lib/core/plugins/mailer/index.server.js').MailerActions }
   : Record<string, never>);
 
-// Helper type to extract custom plugins from original config
+/** The config's own plugins: one key per plugin name, holding that plugin's actions. */
 type ExtractCustomPlugins<C> = C extends { plugins: readonly (infer P)[] }
-  ? P extends { name: infer N; actions?: infer A }
-    ? N extends string
-      ? Record<N, NonNullable<A>>
-      : never
-    : never
+  ? {
+      [K in P as K extends { name: infer N extends string } ? N : never]: K extends {
+        name: string;
+        actions?: infer A;
+      }
+        ? NonNullable<A>
+        : never;
+    }
   : Record<string, never>;
 
 type InferPluginsServer<C extends Config> = InferCorePlugins<C> & ExtractCustomPlugins<C>;
