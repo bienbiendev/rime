@@ -1,5 +1,6 @@
 import {
   component,
+  date,
   group,
   link,
   number,
@@ -48,4 +49,9 @@ export const Listings = Collection.create('listings', {
     // Two tabs: list.test.ts stores a tab name and checks which one opens
     tabs(tab('first').fields(text('firstText')), tab('second').fields(text('secondText')))
   ]
+});
+
+/** A document titled by a date: list.test.ts reads its day in the breadcrumb and in the search. */
+export const Events = Collection.create('events', {
+  fields: [date('day').isTitle(), text('place')]
 });

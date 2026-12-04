@@ -11,7 +11,7 @@ import { HooksTest } from './hooks-test';
 import { Medias, Posters } from './medias';
 import { Pages, Subscribers } from './pages';
 import { BulletinFiles, Bulletins } from './read-only';
-import { Listings } from './listings';
+import { Events, Listings } from './listings';
 import { ProductIdeas, Targets } from './targets';
 
 export default rime({
@@ -35,6 +35,7 @@ export default rime({
     Bulletins,
     BulletinFiles,
     Listings,
+    Events,
     Subscribers,
     Accordions
   ],

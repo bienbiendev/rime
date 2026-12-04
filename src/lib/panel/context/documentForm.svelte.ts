@@ -10,6 +10,7 @@ import type { FormFieldBuilder } from '#lib/core/fields/builders/index.js';
 import { getFieldAtPath } from '#lib/core/fields/util.js';
 import { buildConfigMap } from '#lib/core/pipeline/config-map/index.js';
 import { findInlineTitle } from '#lib/core/prototype/shared/title/find-title.js';
+import { titleText } from '#lib/core/prototype/shared/title/text.js';
 import { AUTO_SAVE_DELAY_MS } from '#lib/core/prototype/shared/versions/constant.js';
 import type { AreaSlug, GenericBlock, GenericDoc, TreeBlock } from '#lib/core/prototype/types.js';
 import { apiUrl, panelUrl } from '#lib/core/routes/util.js';
@@ -55,7 +56,6 @@ import { createErrorsStore } from './errors.svelte.js';
 import { getLocaleContext } from './locale.svelte.js';
 import { getTitleContext } from './title.js';
 import { errorText } from '../util/error-text.js';
-import { titleText } from '../util/title.js';
 import { getUserContext } from './user.svelte.js';
 
 function createDocumentFormState<T extends WithOptional<GenericDoc, 'id'> = GenericDoc>({
@@ -118,15 +118,17 @@ function createDocumentFormState<T extends WithOptional<GenericDoc, 'id'> = Gene
   );
   const locale = getLocaleContext();
   const titleContext = getTitleContext();
-  const initialTitle = getValueAtPath<string>(documentConfig.asTitle, doc);
+  const initialTitle = titleText(getValueAtPath(documentConfig.asTitle, doc));
   /**
-   * The area's label, or the `asTitle` value as text. A value that is neither text nor rich text
-   * falls back to the value the form opened with, then the id.
+   * The area's label, or the `asTitle` value as text. A value with no text form falls back to the
+   * title the form opened with, then the id.
    */
   const title = $derived.by(() => {
     if (documentConfig.type === 'area') return documentConfig.label;
     const value = getValueAtPath(documentConfig.asTitle, doc) || '';
-    if (typeof value === 'string' || isJSONContent(value)) return titleText(value);
+    if (typeof value === 'string' || isJSONContent(value) || value instanceof Date) {
+      return titleText(value);
+    }
     return initialTitle || doc.id || '';
   });
 

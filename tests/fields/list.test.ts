@@ -409,3 +409,47 @@ test('The list sorts titles in reading order, case aside, and a row without the 
   await score.click();
   await expect.poll(placed).toEqual({ appleFirst: false, unscoredLast: true });
 });
+
+test('A document titled by a date is named by its day, in the breadcrumb and in the search', async ({
+  page,
+  request
+}) => {
+  const headers = await signInSuperAdmin(request);
+  const created = await request.post(`${API_BASE_URL}/events`, {
+    headers,
+    data: { day: '2026-11-03T12:00:00.000Z', place: 'Paris' }
+  });
+  expect(created.status()).toBe(200);
+  const id = (await created.json()).doc.id as string;
+
+  await loginAs(page, ADMIN_EMAIL, PASSWORD);
+  await page.goto(panelUrl('events', id));
+  const crumb = page.locator('.rz-aria__last');
+  await expect(crumb).toHaveText('2026-11-03');
+
+  // The breadcrumb follows the day picked
+  await page.locator('fieldset[data-path="day"] .rz-date__button').click();
+  await page
+    .locator('[data-bits-day]:not([data-outside-month])')
+    .filter({ hasText: /^4$/ })
+    .click();
+  await page.keyboard.press('Escape');
+  await expect(crumb).toHaveText('2026-11-04');
+
+  await page.locator('button[type="submit"]').click();
+  await expect
+    .poll(async () => {
+      const { doc } = await request
+        .get(`${API_BASE_URL}/events/${id}`, { headers })
+        .then((r) => r.json());
+      return doc.day;
+    })
+    .toBe('2026-11-04T12:00:00.000Z');
+
+  // The search reads the day, as the row does
+  await page.goto(panelUrl('events'));
+  await page.locator('.rz-header-search-input input').fill('2026-11');
+  await expect(
+    page.locator('.rz-list-row__title', { hasText: '2026-11-04' }).first()
+  ).toBeVisible();
+});

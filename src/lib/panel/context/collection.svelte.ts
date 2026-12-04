@@ -24,7 +24,7 @@ import {
   type MediaKind
 } from '#lib/panel/util/upload-file.js';
 import { readStored, writeStored } from '#lib/panel/util/storage.js';
-import { titleText } from '#lib/panel/util/title.js';
+import { titleText } from '#lib/core/prototype/shared/title/text.js';
 import { trycatchFetch } from '#lib/util/function.js';
 import { getValueAtPath, hasProp } from '#lib/util/object.js';
 import type { WithRequired } from '#lib/util/types.js';
