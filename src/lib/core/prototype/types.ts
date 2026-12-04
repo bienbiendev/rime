@@ -17,6 +17,12 @@ export type BaseDoc = {
   createdAt?: Date;
   locale?: string;
   url?: string | null;
+  /**
+   * The locales the document's own localized fields have been saved in, in config order:
+   * `['fr', 'en']`. The default one alone when it has been saved in none. Set by a read in a
+   * locale on a localized config, unless a `select` leaves it out.
+   */
+  _translations?: string[];
   _prototype: Prototype;
   _type: PrototypeSlug;
   _live?: string;

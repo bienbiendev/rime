@@ -56,7 +56,8 @@ export const createTransformHandle = <const C extends Config>(args: {
 
   /**
    * One raw row of a read as the four piles core builds a document from: `base` (the row's own
-   * columns as document paths, localized values merged in the fallback order, and its address),
+   * columns as document paths, localized values merged in the fallback order, its address and its
+   * `_translations`),
    * `blocks` and `tree` (child rows, their locales merged), and `relations` (junction rows as
    * `relationTo`/`documentId`).
    */
@@ -189,6 +190,14 @@ export const createTransformHandle = <const C extends Config>(args: {
         base._urlPath = address?.path ?? null;
         base._slug = address?.slug ?? null;
       }
+    }
+
+    // The locales the document has a locales row in, in the config's order: 'en,fr' -> ['fr', 'en'].
+    // The default locale alone when it has none.
+    if ('_translations' in base) {
+      const written: string[] = base._translations?.split(',') ?? [];
+      const listed = configCtx.getLocalesCodes().filter((code) => written.includes(code));
+      base._translations = listed.length ? listed : [configCtx.getDefaultLocale()];
     }
 
     return { base, blocks, tree, relations };

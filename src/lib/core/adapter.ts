@@ -430,7 +430,8 @@ export interface TransformHandle {
 export type DocumentRows = {
   /**
    * The document's own columns: flat, keyed by document path, with the locales branch merged in
-   * and every child table's key removed.
+   * and every child table's key removed. On a localized config read in a locale, also
+   * `_translations`: the locales the document has been saved in, in config order.
    *
    * Flat because the column-to-path rule (`__` separates path segments) is the adapter's, and
    * applying it needs the flattened keys. Core unflattens once, at the end.

@@ -14,7 +14,12 @@ import { buildOrderByParam } from './order-by.server.js';
 import * as adapterUtil from './columns.server.js';
 import { buildWhereParam } from './where.server.js';
 import { localeOrder } from './locales.server.js';
-import { buildWithParam, pathsJoin, resolvedReferenceJoins } from './select.server.js';
+import {
+  buildWithParam,
+  pathsJoin,
+  resolvedReferenceJoins,
+  translationsExtras
+} from './select.server.js';
 
 /**
  * Reading a prototype's rows.
@@ -68,6 +73,7 @@ export const readPrototype = async (
   const table = baseTableName(slug);
   const rootTable = tables[table];
   const fallback = localeOrder(configCtx, locale, ownValuesOnly);
+  const defaultLocale = configCtx.getDefaultLocale();
   // Cast because with a single registered area the slug type collapses to one literal and
   // Drizzle infers an over-precise per-table shape instead of the general one.
   const queryTable = (db.query as Record<string, any>)[table];
@@ -78,6 +84,7 @@ export const readPrototype = async (
     return queryTable.findFirst({
       columns: adapterUtil.columnsParams({ table: rootTable, select }),
       ...byId,
+      extras: translationsExtras({ table, tables, locale, defaultLocale, select }),
       with:
         buildWithParam({ table, select, resolve, locale, fallback, tables, config }) || undefined
     });
@@ -97,6 +104,8 @@ export const readPrototype = async (
       ...pathsJoin({ base: table, tables, locale, select }),
       [contentTable]: {
         columns: adapterUtil.columnsParams({ table: tables[contentTable], select }),
+        // On the content row: the locales rows hang off the version
+        extras: translationsExtras({ table: contentTable, tables, locale, defaultLocale, select }),
         with: buildWithParam({
           table: contentTable,
           select,
@@ -159,6 +168,7 @@ export const findManyPrototypes = async (
   const slug = args.slug as PrototypeSlug;
   const table = baseTableName(slug);
   const fallback = localeOrder(configCtx, locale, ownValuesOnly);
+  const defaultLocale = configCtx.getDefaultLocale();
   // Which documents the list holds: the same filter `countPrototypes` counts with
   const where = documentsWhere(deps, args);
 
@@ -178,6 +188,7 @@ export const findManyPrototypes = async (
 
     return await (db.query as Record<string, any>)[table].findMany({
       columns: adapterUtil.columnsParams({ table: tables[table], select }),
+      extras: translationsExtras({ table, tables, locale, defaultLocale, select }),
       ...params
     });
   }
@@ -230,7 +241,8 @@ export const findManyPrototypes = async (
         where: { RAW: contentWhere },
         orderBy: { updatedAt: 'desc' },
         limit: 1,
-        columns: adapterUtil.columnsParams({ table: tables[contentTable], select })
+        columns: adapterUtil.columnsParams({ table: tables[contentTable], select }),
+        extras: translationsExtras({ table: contentTable, tables, locale, defaultLocale, select })
       }
     }
   });

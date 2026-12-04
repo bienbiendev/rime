@@ -1,8 +1,9 @@
 import { pathToDatabaseColumn } from './columns.server.js';
+import type { GenericTable } from './types.server.js';
 import type { NodeStorage } from '#lib/core/fields/builders/field-builder.js';
 import type { FormFieldBuilder } from '#lib/core/fields/builders/form-field-builder.js';
 import { getFieldAtPath, resolvedReferencesOf } from '#lib/core/fields/util.js';
-import { getColumns } from 'drizzle-orm';
+import { getColumns, sql } from 'drizzle-orm';
 import { isRelationField } from '#lib/fields/relation/index.js';
 import type { BuiltArea, BuiltCollection } from '#lib/types.js';
 import type { Dic } from '#lib/util/types.js';
@@ -78,6 +79,37 @@ export const pathsJoin = (args: {
   if (select?.length && !select.some((path) => ADDRESS_PATHS.includes(path))) return {};
   return {
     [paths]: { where: { locale: locale ?? '' }, columns: { slug: true, path: true, url: true } }
+  };
+};
+
+/**
+ * The `extras` of a read of `table` that answer `_translations`: the locales its row has a locales
+ * row in, comma-separated in no set order. `undefined` without localization, for a read that
+ * names no locale, and under a `select` that does not name it.
+ *
+ * ```ts
+ * translationsExtras({ table: 'posts', tables, locale: 'en', defaultLocale: 'fr' })
+ * // a post with a locales row in fr and in en -> 'en,fr'; with none -> null
+ * ```
+ */
+export const translationsExtras = (args: {
+  table: TableName;
+  tables: Dic;
+  locale?: string;
+  /** `configCtx.getDefaultLocale()`: `undefined` without localization. */
+  defaultLocale?: string;
+  select?: string[];
+}) => {
+  const { table, tables, locale, defaultLocale, select } = args;
+  if (!locale || !defaultLocale) return undefined;
+  if (select?.length && !select.includes('_translations')) return undefined;
+
+  const locales = tables[tableName({ owner: table, branch: 'locales' })];
+  return {
+    _translations: (owner: GenericTable) =>
+      locales
+        ? sql`(SELECT group_concat(${locales.locale}) FROM ${locales} WHERE ${locales.ownerId} = ${owner.id})`
+        : sql`NULL`
   };
 };
 

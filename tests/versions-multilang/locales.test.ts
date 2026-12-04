@@ -224,3 +224,43 @@ test('A block removed or moved in one locale keeps the images of the others', as
 
   await request.delete(`${API_BASE_URL}/pages/${doc.id}`, { headers });
 });
+
+/**
+ * `news` has drafts and a localized `title`. `_translations` answers for the version read: a
+ * translation that only a draft holds is in the newest version's list, not in the published one's.
+ */
+test('_translations lists the locales of the version read', async ({ request }) => {
+  const headers = await signInSuperAdmin(request);
+  const stamp = Date.now();
+
+  const created = await request.post(`${API_BASE_URL}/news?locale=en`, {
+    headers,
+    data: {
+      attributes: { title: 'Translations probe', slug: `translations-${stamp}` },
+      status: VERSIONS_STATUS.PUBLISHED
+    }
+  });
+  expect(created.status()).toBe(200);
+  const { id } = (await created.json()).doc;
+
+  // A new draft, written in French
+  const forked = await request.patch(`${API_BASE_URL}/news/${id}?locale=fr&${PARAMS.FORK}=true`, {
+    headers,
+    data: { attributes: { title: 'Sonde', slug: `sonde-${stamp}` } }
+  });
+  expect(forked.status()).toBe(200);
+
+  const translations = async (query: string) => {
+    const response = await request.get(`${API_BASE_URL}/news/${id}?${query}`, { headers });
+    expect(response.status()).toBe(200);
+    return (await response.json()).doc._translations;
+  };
+
+  // The published version, whatever the locale read
+  expect(await translations('locale=en')).toEqual(['en']);
+  expect(await translations('locale=fr')).toEqual(['en']);
+  // The draft, in the config's order
+  expect(await translations(`locale=fr&${PARAMS.LATEST}=true`)).toEqual(['fr', 'en']);
+
+  await request.delete(`${API_BASE_URL}/news/${id}`, { headers });
+});

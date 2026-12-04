@@ -110,7 +110,8 @@ describe('rows, in a locale', () => {
   const configCtx = {
     getBySlug: () => ({ slug: 'pages', type: 'collection', fields: [] }),
     raw: { localization: { locales: [{ code: 'fr' }, { code: 'en' }], default: 'en' } },
-    getLocalesCodes: () => ['fr', 'en']
+    getLocalesCodes: () => ['fr', 'en'],
+    getDefaultLocale: () => 'en'
   } as any;
   const { rows } = createTransformHandle({ configCtx, tables });
 
@@ -140,6 +141,18 @@ describe('rows, in a locale', () => {
       ownValuesOnly: true
     });
     expect(base).toEqual({ id: 'd1', title: 'Accueil', summary: null });
+  });
+
+  it('lists the locales the read answers in the config order, the default one alone for none', async () => {
+    const translations = async (raw?: string | null) => {
+      const doc = raw === undefined ? page() : { ...page(), _translations: raw };
+      return (await rows({ doc, slug: 'pages' as any, locale: 'en' })).base._translations;
+    };
+    expect(await translations('en,fr')).toEqual(['fr', 'en']);
+    expect(await translations(null)).toEqual(['en']);
+    // A locale the config does not list
+    expect(await translations('de')).toEqual(['en']);
+    expect(await translations()).toBeUndefined();
   });
 
   it("merges a block's locales branch onto it, null where no locale has a value", async () => {

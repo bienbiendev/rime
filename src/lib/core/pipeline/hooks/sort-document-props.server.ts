@@ -31,6 +31,7 @@ function sortDocumentKeys<T extends Dic>(obj: T): T {
     'updatedAt',
     '_type',
     '_prototype',
+    '_translations',
     '_live',
     '_children',
     '_path',
