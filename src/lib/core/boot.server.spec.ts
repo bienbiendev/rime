@@ -19,13 +19,20 @@ vi.mock('./codegen.server.js', () => ({
   }
 }));
 vi.mock('./prototype/collection/upload/boot/index.server.js', () => ({ bootUpload: () => {} }));
+vi.mock('./i18n/register.server.js', () => ({
+  registerTranslation: async (language: string) => {
+    steps.push(`translations ${language}`);
+    return {};
+  }
+}));
 
 describe('the dev boot', () => {
-  it("records the adapter's hooks module, then runs its boot, then codegen", async () => {
+  it("loads the panel translations, records the adapter's hooks module, then runs its boot, then codegen", async () => {
     const config = {
       collections: [],
       areas: [],
       plugins: [],
+      panel: { language: 'fr' },
       $adapter: {
         hooks: {
           module: '@acme/rime-postgres/hooks',
@@ -44,6 +51,7 @@ describe('the dev boot', () => {
     await expect(bootRime(config as never)).rejects.toThrow('stop');
 
     expect(steps).toEqual([
+      'translations fr',
       'record adapter-hooks=@acme/rime-postgres/hooks',
       'adapter boot',
       'codegen'
