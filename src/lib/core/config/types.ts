@@ -14,6 +14,7 @@ import type { VersionsConfig } from '#lib/core/prototype/shared/versions/types.j
 import type { Adapter, AdapterHooks } from '#lib/core/adapter.js';
 import type { Hook, HookBeforeOperation } from '#lib/core/pipeline/types.js';
 import type { Plugin } from '#lib/core/plugins/index.js';
+import type { ComposedMail, MailContent, MailMessage } from '#lib/core/plugins/mailer/compose.js';
 import type { SMTPConfig } from '#lib/core/plugins/mailer/index.server.js';
 import type { SSEConfig } from '#lib/core/plugins/sse/types.js';
 import type { Field } from '#lib/fields/types.js';
@@ -54,7 +55,26 @@ export interface Config {
   };
   /** Transversal auth config */
   $auth?: {
-    plugins: any;
+    /** better-auth server plugins, added after rime's own. */
+    plugins?: any;
+    /**
+     * The mail sent to reset a password, from the better-auth user (`type` is its collection)
+     * and the link. `compose` lays a title and blocks out in rime's mail layout. Without it, rime
+     * sends its own mail, in the panel language.
+     * @example
+     * resetPasswordMail: ({ user, url, compose }) => ({
+     *   subject: 'Réinitialisez votre mot de passe',
+     *   ...compose({
+     *     title: 'Nouveau mot de passe',
+     *     blocks: [`Bonjour ${user.name},`, { button: 'Choisir un mot de passe', url }]
+     *   })
+     * })
+     */
+    resetPasswordMail?: (data: {
+      user: { id: string; email: string; name: string; type: string };
+      url: string;
+      compose: (content: MailContent) => ComposedMail;
+    }) => MailMessage | Promise<MailMessage>;
   };
   /** List of locales for document i18n
    * @example

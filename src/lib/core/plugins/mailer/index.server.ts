@@ -3,12 +3,13 @@ import { logger } from '#lib/core/logger.server.js';
 import nodemailer from 'nodemailer';
 import type SMTPTransport from 'nodemailer/lib/smtp-transport';
 import { type Plugin, definePlugin } from '../index.js';
+import { type MailContent, composeMail } from './compose.js';
 
 /**
  * The mail plugin, added when the config has `$smtp`: `rime.mailer.sendMail` over one SMTP
- * transport.
+ * transport, and `rime.mailer.compose` to lay a mail out with `siteName` on top.
  */
-export const mailer = definePlugin((smtpConfig: SMTPConfig) => {
+export const mailer = definePlugin((smtpConfig: SMTPConfig, siteName = 'rime') => {
   const { password, ...restAuth } = smtpConfig.auth;
   const options: SMTPTransport.Options = {
     ...smtpConfig,
@@ -43,10 +44,27 @@ export const mailer = definePlugin((smtpConfig: SMTPConfig) => {
     }
   };
 
+  /**
+   * A mail's html and text in rime's layout, to spread into `sendMail`.
+   *
+   * ```ts
+   * await rime.mailer.sendMail({
+   *   to: 'owner@website.com',
+   *   subject: 'New booking',
+   *   ...rime.mailer.compose({
+   *     title: 'New booking',
+   *     blocks: [`${guest.name} asks for ${dates}.`, { button: 'Open the booking', url }]
+   *   })
+   * });
+   * ```
+   */
+  const compose = (content: MailContent) => composeMail(siteName, content);
+
   return {
     name: 'mailer',
     actions: {
-      sendMail
+      sendMail,
+      compose
     }
   } as const satisfies Plugin;
 });

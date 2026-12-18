@@ -1,6 +1,8 @@
 import { dev } from '$app/env';
 import { BETTER_AUTH_SECRET } from '$app/env/private';
 import { SITE_URL } from '$app/env/public';
+import { t__ } from '#lib/core/i18n/index.js';
+import type { MailMessage } from '#lib/core/plugins/mailer/compose.js';
 import type { MailerActions } from '#lib/core/plugins/mailer/index.server.js';
 import type { ConfigContext } from '#lib/core/rime.server.js';
 import type { Config } from '#lib/types.js';
@@ -83,17 +85,37 @@ export function getBaseAuthConfig<const C extends Config>(ctx: {
       enabled: true,
       sendResetPassword: async (data: { user: any; url: string }) => {
         if (!ctx.mailer) throw Error('Mailer is not configured');
-        await ctx.mailer.sendMail({
-          to: data.user.email,
-          subject: 'Reset your password',
-          text: `Click the link to reset your password: ${data.url}`
-        });
+        const mail = await resetPasswordMail(ctx.config.raw, ctx.mailer, data);
+        await ctx.mailer.sendMail({ to: data.user.email, ...mail });
       }
     }
   } as const;
 
   return betterAuthOptions;
 }
+
+/** The project's `$auth.resetPasswordMail`, else rime's own mail in the panel language. */
+const resetPasswordMail = async <const C extends Config>(
+  config: BuildConfig<C>,
+  mailer: MailerActions,
+  data: { user: any; url: string }
+): Promise<MailMessage> => {
+  const own = config.$auth?.resetPasswordMail;
+  if (own) {
+    return own({ user: data.user, url: data.url, compose: mailer.compose });
+  }
+  return {
+    subject: t__('mail.reset_password_subject'),
+    ...mailer.compose({
+      title: t__('mail.reset_password_subject'),
+      blocks: [
+        t__('mail.reset_password_text', data.user.email),
+        { button: t__('mail.reset_password_button'), url: data.url }
+      ],
+      footer: t__('mail.reset_password_footer')
+    })
+  };
+};
 
 /** better-auth's admin plugin, with rime's three roles, and the api-key plugin. */
 const configurePlugins = <const C extends Config>(config: BuildConfig<C>) => {

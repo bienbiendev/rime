@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { siteNameOf } from '#lib/core/config/site-name.js';
   import { panelPath } from '#lib/core/routes/util.js';
   import CommandButton from '#lib/panel/components/sections/commands/CommandButton.svelte';
   import { getConfigContext } from '#lib/panel/context/config.svelte.js';
@@ -20,18 +21,7 @@
   const config = getConfigContext();
   const navigationGroupsConfig = config.raw.panel.navigation?.groups;
 
-  /** The host of a url, or nothing when it does not parse. */
-  function hostOf(url?: string) {
-    if (!url) return undefined;
-    try {
-      return new URL(url).host;
-    } catch {
-      return undefined;
-    }
-  }
-
-  // config.siteName, else the host of config.siteUrl, else "rime"
-  const siteName = config.raw.siteName || hostOf(config.raw.siteUrl) || 'rime';
+  const siteName = siteNameOf(config.raw);
 
   /** The icon `panel.navigation.groups` gives the group of this label, or none. */
   const getGroupIcon = (groupName: string) =>

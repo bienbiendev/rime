@@ -1,4 +1,5 @@
 import { dev } from '$app/env';
+import { siteNameOf } from '#lib/core/config/site-name.js';
 import { apiInit } from '../api-init/index.server.js';
 import { cache } from '../cache/index.js';
 import type { Plugin } from '../index.js';
@@ -14,5 +15,5 @@ export const defaultPlugins = (config: PluginHost): Plugin[] => [
   cache(config.$cache || {}),
   // Init endpoint, dev only
   ...(dev ? [apiInit()] : []),
-  ...(config.$smtp ? [mailer(config.$smtp)] : [])
+  ...(config.$smtp ? [mailer(config.$smtp, siteNameOf(config))] : [])
 ];

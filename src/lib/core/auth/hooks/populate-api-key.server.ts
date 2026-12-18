@@ -1,6 +1,7 @@
 import { Hooks } from '#lib/core/pipeline/define-hook.js';
 import { RimeError } from '#lib/core/errors/index.js';
 import { t__ } from '#lib/core/i18n/index.js';
+import type { MailerActions } from '#lib/core/plugins/mailer/index.server.js';
 
 /**
  * After the create of an api-key document, mails the key to its creator and puts it on the
@@ -17,10 +18,19 @@ export const populateAPIKey = Hooks.afterCreate<'auth'>(async function populateA
 
     // The key goes out once the document holding it exists. `rime.mailer` is typed `never` when
     // the app has no smtp config.
-    await (event.locals.rime.mailer as any).sendMail({
+    const mailer = event.locals.rime.mailer as MailerActions;
+    await mailer.sendMail({
       to: event.locals.user!.email,
-      subject: t__(`mail.api_key_created_subject`, args.doc.name),
-      text: t__(`mail.api_key_created_text`, args.doc.name, args.context.apiKey)
+      subject: t__(`mail.api_key_created_subject`),
+      ...mailer.compose({
+        title: t__(`mail.api_key_created_subject`),
+        blocks: [
+          t__(`mail.api_key_created_text`, args.doc.name),
+          { code: args.context.apiKey },
+          t__(`mail.api_key_created_warning`)
+        ],
+        footer: t__(`mail.api_key_created_footer`)
+      })
     });
 
     return {
