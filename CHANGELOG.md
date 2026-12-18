@@ -1,5 +1,17 @@
 # rimecms
 
+## 1.8.1
+
+### Patch Changes
+
+- Fixed: `dev` and `rime generate` no longer print `Namespace fields not loaded` on start when a rich text has a paragraph, list, heading, quote or rule feature. The panel translations load first, before the config check and codegen.
+
+- Added: `rime.mailer.compose({ title, blocks, footer })` lays a mail out the way rime's own mails are, one centered column, black on white, with the site's name on top, and answers its `html` and `text` to spread into `sendMail`. A string block is a paragraph, `{ button, url }` a button with its url written below, `{ code }` a monospace box. Every text is escaped.
+
+- Changed: rime's two mails, the password reset and the new API key, are sent in html with a button or a code box, along with their plain text. The password reset mail is written in the panel language (`panel.language`) instead of always in English.
+
+- Added: `$auth.resetPasswordMail({ user, url, compose })` gives the subject, text and html of the password reset mail, for staff and for every password auth collection. It may be async, and `user.type` names the user's collection. `$auth.plugins` is optional, so a config can give the mail alone.
+
 ## 1.8.0
 
 ### Minor Changes
