@@ -606,10 +606,10 @@ test('Should give a page created from another page data its own blocks and tree 
   expect(created.status()).toBe(200);
   const source = await readPage(request, (await created.json()).doc.id);
 
-  // The page as read, its row ids kept
+  // The page as read, its row ids kept. A body names no locale: `?locale=` does
   const response = await request.post(`${API_BASE_URL}/pages`, {
     headers,
-    data: { ...source, id: undefined, title: 'Rows copy' }
+    data: { ...source, id: undefined, locale: undefined, title: 'Rows copy' }
   });
   expect(response.status()).toBe(200);
   const copy = await readPage(request, (await response.json()).doc.id);
