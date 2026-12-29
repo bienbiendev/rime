@@ -6,10 +6,10 @@
   import { byKeywords } from '#lib/panel/components/ui/command/filter.js';
   import * as Command from '#lib/panel/components/ui/command/index.js';
   import * as Sheet from '#lib/panel/components/ui/sheet/index.js';
+  import Tag from '#lib/panel/components/ui/tag/tag.svelte';
   import { dataError } from '#lib/panel/util/dataError.js';
   import { dataFocused } from '#lib/panel/util/dataFocused.js';
   import { useSortable } from '#lib/panel/util/Sortable.js';
-  import X from '@lucide/svelte/icons/x';
   import type { RelationComponentProps } from '../types.js';
 
   /**
@@ -126,17 +126,14 @@
     >
       {#each selectedItems as item (item.documentId)}
         <div class="rz-relation__item">
-          <a class="rz-relation__item-title" href={resolve(item.editUrl)}>{item.title}</a>
-          {#if !readOnly}
-            <button
-              type="button"
-              class="rz-relation__remove"
-              aria-label={t__('fields.remove_item', item.title)}
-              onclick={() => removeValue(item.documentId)}
-            >
-              <X size={12} />
-            </button>
-          {/if}
+          <Tag
+            href={resolve(item.editUrl)}
+            removeLabel={t__('fields.remove_item', item.title)}
+            onRemove={() => removeValue(item.documentId)}
+            {readOnly}
+          >
+            {item.title}
+          </Tag>
         </div>
       {/each}
 
@@ -275,61 +272,13 @@
     cursor: no-drop;
   }
 
-  /* A picked document: its title, a link to it, and a way out. */
   .rz-relation__item {
-    @mixin surface raised;
-    display: inline-flex;
-    align-items: center;
-    gap: var(--rz-size-0-5);
+    display: flex;
     max-width: 100%;
-    height: var(--rz-size-6);
-    padding-inline: var(--rz-size-2) var(--rz-size-0-5);
-    border-radius: var(--rz-radius-md);
-    font-size: var(--rz-text-sm);
   }
 
-  .rz-relation__list[data-many] .rz-relation__item {
+  .rz-relation__list[data-many]:not(.rz-relation__list--readonly) .rz-relation__item {
     cursor: grab;
-  }
-
-  .rz-relation__list--readonly .rz-relation__item {
-    padding-inline-end: var(--rz-size-2);
-  }
-
-  .rz-relation__item-title {
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    border-radius: var(--rz-radius-sm);
-
-    &:hover {
-      text-decoration: underline;
-      text-underline-offset: 2px;
-    }
-    &:focus-visible {
-      @mixin focus-ring;
-    }
-  }
-
-  .rz-relation__remove {
-    display: grid;
-    flex-shrink: 0;
-    place-items: center;
-    width: var(--rz-size-5);
-    height: var(--rz-size-5);
-    border-radius: var(--rz-radius-sm);
-    color: var(--rz-fg-subtle);
-    transition:
-      color 0.15s,
-      background-color 0.15s;
-
-    &:hover {
-      background-color: var(--rz-bg-hover);
-      color: var(--rz-fg);
-    }
-    &:focus-visible {
-      @mixin focus-ring;
-    }
   }
 
   .rz-relation__empty {

@@ -277,7 +277,6 @@
       </div>
     {/if}
   </div>
-  <Field.Hint {config} />
 
   {#if isRelationToUpload}
     <Upload {...shared} bind:browsing />
@@ -294,6 +293,7 @@
     />
   {/if}
 
+  <Field.Hint {config} />
   <Field.Error error={field.error} />
 </fieldset>
 
@@ -337,11 +337,6 @@
     :global(.rz-button:hover:not(:disabled) .rz-button__icon) {
       color: var(--rz-fg);
     }
-  }
-
-  .rz-field-relation__head + :global(.rz-field-hint) {
-    margin-top: 0;
-    margin-bottom: var(--rz-size-2);
   }
 
   /* The error sits under the field, clear of the buttons on the label's line. */

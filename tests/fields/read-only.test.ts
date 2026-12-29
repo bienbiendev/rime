@@ -54,10 +54,7 @@ test('Should keep a select value in a read-only document', async ({ page }) => {
 
   const tags = page.locator('.rz-select__option .rz-tag');
   await expect(tags).toHaveCount(2);
-  const remove = tags.first().locator('.rz-tag__button');
-  await expect(remove).toBeDisabled();
-  await remove.click({ force: true });
-  await expect(tags).toHaveCount(2);
+  await expect(tags.locator('.rz-tag__button')).toHaveCount(0);
 });
 
 test('Should not open the media library from an image in a read-only document', async ({

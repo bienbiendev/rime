@@ -246,6 +246,15 @@
     @mixin invalid-field;
   }
 
+  .rz-select__option {
+    display: flex;
+    max-width: 100%;
+  }
+
+  .rz-select__list:not(.rz-select__list--readonly) .rz-select__option {
+    cursor: grab;
+  }
+
   .rz-select__list--readonly {
     cursor: no-drop;
   }
