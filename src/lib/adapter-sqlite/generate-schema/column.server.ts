@@ -9,7 +9,7 @@ const COLUMN_EXPR: Record<DataType, (snake: string) => string> = {
   boolean: (snake) => `integer('${snake}', { mode: 'boolean' })`,
   number: (snake) => `real('${snake}')`,
   timestamp: (snake) => `integer('${snake}', { mode: 'timestamp_ms' })`,
-  json: (snake) => `text('${snake}', { mode: 'json' })`
+  json: (snake) => `json('${snake}')`
 };
 
 /**

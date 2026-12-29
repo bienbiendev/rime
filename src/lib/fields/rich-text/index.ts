@@ -107,9 +107,16 @@ export class RichTextFieldBuilder extends FormFieldBuilder<RichTextField> {
 
   /**
    * A stored value back to rich text: a JSON string is parsed, a document or a plain string
-   * comes back as it is.
+   * comes back as it is. A number or a boolean is a plain string the column read as JSON.
+   *
+   * ```ts
+   * jsonParse('{"type":"doc","content":[]}') // { type: 'doc', content: [] }
+   * jsonParse('Bonjour') // 'Bonjour'
+   * jsonParse(2024) // '2024'
+   * ```
    */
   static readonly jsonParse = (value: unknown) => {
+    if (typeof value === 'number' || typeof value === 'boolean') return String(value);
     if (typeof value !== 'string') return value;
     try {
       // A text node's text comes back as a string, also one stored as a number

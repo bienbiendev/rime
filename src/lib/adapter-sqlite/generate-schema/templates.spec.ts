@@ -2,9 +2,37 @@ import { describe, expect, it } from 'vitest';
 import type { TableName } from '../naming.server.js';
 import {
   templateFieldRelationColumn,
+  templateImports,
   templatePathsTable,
   templateTable
 } from './templates.server.js';
+
+describe('templateImports', () => {
+  // read.server.spec.ts runs on a copy of the `json` type: update the copy with this snapshot
+  it('writes the json column type the read spec copies', () => {
+    expect(templateImports).toMatchInlineSnapshot(`
+      "
+      import { text, integer, sqliteTable, real, index, unique, check, foreignKey, customType } from "drizzle-orm/sqlite-core";
+      import { defineRelations, sql } from 'drizzle-orm';
+
+      const pk = () => text("id").primaryKey().$defaultFn(() => crypto.randomUUID());
+
+      /** JSON in a text column. A string that is not JSON, left by a \`text\` field, reads as it is. */
+      const json = customType<{ data: any; driverData: string }>({
+        dataType: () => 'text',
+        toDriver: (value) => JSON.stringify(value),
+        fromDriver: (value) => {
+          try {
+            return JSON.parse(value);
+          } catch {
+            return value;
+          }
+        }
+      });
+      "
+    `);
+  });
+});
 
 describe('templateFieldRelationColumn', () => {
   it('keys the column by the slug and references the table by its name', () => {

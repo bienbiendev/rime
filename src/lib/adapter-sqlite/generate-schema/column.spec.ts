@@ -12,7 +12,7 @@ describe('toSchemaColumn', () => {
       `from: integer('from', { mode: 'timestamp_ms' })`
     );
     expect(toSchemaColumn(select('tags').options('a').many().required())).toBe(
-      `tags: text('tags', { mode: 'json' })`
+      `tags: json('tags')`
     );
     expect(toSchemaColumn(time('at').required())).toBe(`at: text('at')`);
   });

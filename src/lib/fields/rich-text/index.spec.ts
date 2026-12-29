@@ -34,6 +34,12 @@ describe('RichTextFieldBuilder.jsonParse', () => {
     expect(RichTextFieldBuilder.jsonParse('Title (copy)')).toBe('Title (copy)');
     expect(RichTextFieldBuilder.jsonParse('2024')).toBe('2024');
   });
+
+  it('reads a number or a boolean as the plain string it was stored as', () => {
+    expect(RichTextFieldBuilder.jsonParse(2024)).toBe('2024');
+    expect(RichTextFieldBuilder.jsonParse(true)).toBe('true');
+    expect(RichTextFieldBuilder.jsonParse(null)).toBe(null);
+  });
 });
 
 describe('RichTextFieldBuilder.sanitize', () => {

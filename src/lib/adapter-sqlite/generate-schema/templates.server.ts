@@ -16,13 +16,27 @@ const s = toSnakeCase;
 
 /**
  * Generates the standard imports needed for Drizzle ORM schema definitions
- * Includes SQLite table definitions, relations, and a primary key helper function
+ * Includes SQLite table definitions, relations, a primary key helper function, and the column
+ * type of the fields stored as JSON
  */
 export const templateImports = `
-import { text, integer, sqliteTable, real, index, unique, check, foreignKey } from "drizzle-orm/sqlite-core";
+import { text, integer, sqliteTable, real, index, unique, check, foreignKey, customType } from "drizzle-orm/sqlite-core";
 import { defineRelations, sql } from 'drizzle-orm';
 
 const pk = () => text("id").primaryKey().$defaultFn(() => crypto.randomUUID());
+
+/** JSON in a text column. A string that is not JSON, left by a \`text\` field, reads as it is. */
+const json = customType<{ data: any; driverData: string }>({
+  dataType: () => 'text',
+  toDriver: (value) => JSON.stringify(value),
+  fromDriver: (value) => {
+    try {
+      return JSON.parse(value);
+    } catch {
+      return value;
+    }
+  }
+});
 `;
 
 /**

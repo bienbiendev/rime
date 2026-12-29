@@ -1,12 +1,12 @@
-import { createClient } from '@libsql/client';
+import { createClient, type Client } from '@libsql/client';
 import { defineRelations } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/libsql';
-import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { customType, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, test, vi } from 'vitest';
-import { text as textField } from '#lib/fields/index.js';
+import { richText as richTextField, text as textField } from '#lib/fields/index.js';
 import { countPrototypes, findManyPrototypes, readPrototype } from './read.server.js';
 import { createTransformHandle } from './transform.server.js';
 
@@ -638,5 +638,115 @@ describe('a joined table of 70 text columns', () => {
       ['q', [['q-0', 'q0-t70']]]
     ]);
     expect(await readPrototype(plain, { ...blk, id: 'p' })).toEqual(docs[0]);
+  });
+});
+
+/**
+ * A JSON column holding the strings of a `text` field.
+ *
+ * ```
+ * notes   the column on the document's row
+ * memos   the column on its versions rows
+ * ```
+ */
+describe('a JSON column holding what a text field left', () => {
+  // A copy of the `json` type of the generated schema: templates.spec.ts holds its snapshot
+  const json = customType<{ data: any; driverData: string }>({
+    dataType: () => 'text',
+    toDriver: (value) => JSON.stringify(value),
+    fromDriver: (value) => {
+      try {
+        return JSON.parse(value);
+      } catch {
+        return value;
+      }
+    }
+  });
+
+  const jsonTables = {
+    notes: sqliteTable('notes', { id: text('id').primaryKey(), intro: json('intro'), ...stamps }),
+    memos: sqliteTable('memos', { id: text('id').primaryKey(), ...stamps }),
+    memos__versions: sqliteTable('memos__versions', {
+      id: text('id').primaryKey(),
+      ownerId: text('owner_id'),
+      intro: json('intro'),
+      ...stamps
+    })
+  };
+
+  const jsonRelations = defineRelations(jsonTables, (r) => ({
+    memos: {
+      memos__versions: r.many.memos__versions({ from: r.memos.id, to: r.memos__versions.ownerId })
+    }
+  }));
+
+  const JSON_MIGRATION = [
+    'CREATE TABLE `notes` (`id` text PRIMARY KEY, `intro` text, `created_at` integer, `updated_at` integer)',
+    'CREATE TABLE `memos` (`id` text PRIMARY KEY, `created_at` integer, `updated_at` integer)',
+    'CREATE TABLE `memos__versions` (`id` text PRIMARY KEY, `owner_id` text, `intro` text, `created_at` integer, `updated_at` integer)'
+  ];
+
+  const document = { type: 'doc', content: [{ type: 'paragraph' }] };
+  /** What each row holds in its `intro` column, as SQLite stores it. */
+  const STORED: Record<string, string | null> = {
+    plain: 'Bonjour',
+    empty: '',
+    digits: '2024',
+    document: JSON.stringify(document),
+    none: null
+  };
+  const READ = { plain: 'Bonjour', empty: '', digits: 2024, document, none: null };
+
+  const fields = [richTextField('intro')];
+  const notes = { slug: 'notes', config: { slug: 'notes', fields } as never };
+  const memos = {
+    slug: 'memos',
+    versions: { slug: '$memos__versions' } as never,
+    config: { slug: 'memos', fields } as never
+  };
+
+  let client: Client;
+  let jsonDeps: typeof deps;
+
+  beforeAll(async () => {
+    const file = join(mkdtempSync(join(tmpdir(), 'rime-read-json-')), 'test.sqlite');
+    client = createClient({ url: `file:${file}` });
+    for (const statement of JSON_MIGRATION) await client.execute(statement);
+    jsonDeps = {
+      db: drizzle({ client, relations: jsonRelations }),
+      tables: jsonTables,
+      configCtx
+    };
+
+    // Written in SQL, so each string is stored as a `text` field stores it
+    for (const [id, intro] of Object.entries(STORED)) {
+      await client.execute({
+        sql: 'INSERT INTO `notes` (`id`, `intro`) VALUES (?, ?)',
+        args: [id, intro]
+      });
+      await client.execute({ sql: 'INSERT INTO `memos` (`id`) VALUES (?)', args: [id] });
+      await client.execute({
+        sql: 'INSERT INTO `memos__versions` (`id`, `owner_id`, `intro`, `updated_at`) VALUES (?, ?, ?, 1)',
+        args: [`${id}-1`, id, intro]
+      });
+    }
+  });
+
+  const introsById = (docs: any[]) => Object.fromEntries(docs.map((doc) => [doc.id, doc.intro]));
+
+  test("reads on the document's row, alone and in a list", async () => {
+    expect(introsById(await findManyPrototypes(jsonDeps, notes))).toEqual(READ);
+    expect((await readPrototype(jsonDeps, { ...notes, id: 'plain' }))!.intro).toBe('Bonjour');
+  });
+
+  test('reads on a joined versions row, alone and in a list', async () => {
+    expect(introsById(await findManyPrototypes(jsonDeps, memos))).toEqual(READ);
+    expect((await readPrototype(jsonDeps, { ...memos, id: 'empty' }))!.intro).toBe('');
+  });
+
+  test('a document written through the column is stored as its JSON', async () => {
+    await jsonDeps.db.insert(jsonTables.notes).values({ id: 'written', intro: document });
+    const { rows } = await client.execute("SELECT intro FROM notes WHERE id = 'written'");
+    expect(rows[0].intro).toBe(JSON.stringify(document));
   });
 });
