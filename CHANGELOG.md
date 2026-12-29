@@ -1,5 +1,13 @@
 # rimecms
 
+## 1.8.2
+
+### Patch Changes
+
+- Changed: the "Change url" button under a document's title is a pencil icon, next to the copy button.
+
+- Changed: the hint of a relation field sits under the field, as on a select, and the picked values of select and link fields look like those of a relation.
+
 ## 1.8.1
 
 ### Patch Changes
