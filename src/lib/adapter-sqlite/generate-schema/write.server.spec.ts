@@ -20,7 +20,7 @@ vi.mock('#lib/core/dev/constants.server.js', () => ({
 }));
 
 const { SQLITE_DIRECTORY } = await import('../constant.js');
-const { default: write, dataLoss, confirm } = await import('./write.server.js');
+const { default: write, dataLoss, confirm, confirmScript } = await import('./write.server.js');
 
 /** The SQL of 20261001201736_noisy_purple_man, which dropped a site's news and relations. */
 const NOISY_PURPLE_MAN = [
@@ -58,6 +58,21 @@ describe('dataLoss', () => {
     expect(dataLoss('CREATE TABLE `infos` (`id` text);\nDROP INDEX IF EXISTS `a_idx`;')).toEqual(
       []
     );
+  });
+});
+
+describe('confirmScript', () => {
+  test('exits 0 on a yes, 1 on any other answer and on an input that ends', async () => {
+    const actual = await vi.importActual<typeof import('node:child_process')>('node:child_process');
+    const status = (input: string) =>
+      actual.spawnSync(process.execPath, ['-e', confirmScript('Continue? [y/N] ')], { input })
+        .status;
+
+    expect(status('y\n')).toBe(0);
+    expect(status('YES\n')).toBe(0);
+    expect(status('n\n')).toBe(1);
+    expect(status('\n')).toBe(1);
+    expect(status('')).toBe(1);
   });
 });
 

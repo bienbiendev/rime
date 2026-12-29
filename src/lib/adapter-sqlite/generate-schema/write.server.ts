@@ -187,11 +187,20 @@ export const dataLoss = (sql: string) => {
 };
 
 /**
+ * The script of the child that asks `question`. It exits 0 on `y` or `yes`. It exits 1 on any
+ * other answer, or when its input ends without one.
+ */
+export const confirmScript = (question: string) =>
+  `process.stdout.write(${JSON.stringify(question)});` +
+  `process.stdin.once('data',(d)=>process.exit(/^y(es)?$/i.test(String(d).trim())?0:1));` +
+  `process.stdin.once('end',()=>process.exit(1))`;
+
+/**
  * A yes or no on the terminal, asked in a child that owns stdin, the way drizzle-kit's own
  * prompts are. No terminal (CI, a test run) answers no.
  */
 export const confirm = (question: string) => {
   if (!process.stdin.isTTY) return false;
-  const ask = `process.stdout.write(${JSON.stringify(question)});process.stdin.once('data',(d)=>process.exit(/^y(es)?$/i.test(String(d).trim())?0:1))`;
-  return spawnSync(process.execPath, ['-e', ask], { stdio: 'inherit' }).status === 0;
+  const child = spawnSync(process.execPath, ['-e', confirmScript(question)], { stdio: 'inherit' });
+  return child.status === 0;
 };
