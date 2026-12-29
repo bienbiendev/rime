@@ -6,6 +6,7 @@
   import Check from '@lucide/svelte/icons/check';
   import Copy from '@lucide/svelte/icons/copy';
   import Globe from '@lucide/svelte/icons/globe';
+  import PencilLine from '@lucide/svelte/icons/pencil-line';
   import { toast } from 'svelte-sonner';
   import Button from '../../ui/button/button.svelte';
   import ChangeSlugDialog from './ChangeSlugDialog.svelte';
@@ -54,9 +55,14 @@
       aria-label={copied ? t__('common.url_copied') : t__('common.copy_url')}
     />
     {#if canChange}
-      <Button size="sm" variant="ghost" onclick={() => (dialogOpen = true)}>
-        {t__('common.change_url')}
-      </Button>
+      <Button
+        size="icon-sm"
+        variant="ghost"
+        icon={PencilLine}
+        onclick={() => (dialogOpen = true)}
+        aria-label={t__('common.change_url')}
+        title={t__('common.change_url')}
+      />
     {:else if !isPublished}
       <span class="rz-document-url__note">{t__('common.url_on_published')}</span>
     {/if}
