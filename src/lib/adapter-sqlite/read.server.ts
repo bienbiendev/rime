@@ -4,8 +4,9 @@ import { normalizeQuery } from '#lib/core/pipeline/query.js';
 import type { OperationQuery } from '#lib/core/pipeline/types.js';
 import type { PrototypeSlug, RawDoc } from '#lib/core/prototype/types.js';
 import type { ConfigContext } from '#lib/core/rime.server.js';
+import { omit } from '#lib/util/object.js';
 import type { Dic } from '#lib/util/types.js';
-import { and, eq, gt, inArray, notExists, type SQL } from 'drizzle-orm';
+import { and, eq, getColumns, gt, inArray, notExists, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
 import { RimeError } from '../core/errors/index.js';
 import type { GenericTable } from './types.server.js';
@@ -67,36 +68,37 @@ type ReadArgs = {
  * `where` on the root row — supply `id`, or don't.
  */
 export const readPrototype = async (
-  { db, tables, configCtx }: DepsWithConfig,
+  deps: DepsWithConfig,
   { slug, id, select, resolve, locale, ownValuesOnly, content, config, versions }: ReadArgs
 ): Promise<Dic | undefined> => {
+  const { db, tables, configCtx } = deps;
   const table = baseTableName(slug);
   const rootTable = tables[table];
   const fallback = localeOrder(configCtx, locale, ownValuesOnly);
   const defaultLocale = configCtx.getDefaultLocale();
-  // Cast because with a single registered area the slug type collapses to one literal and
-  // Drizzle infers an over-precise per-table shape instead of the general one.
-  const queryTable = (db.query as Record<string, any>)[table];
   const byId = id ? { where: { RAW: (t: GenericTable) => eq(t.id, id) } } : {};
 
   // No versions: the content is on the base row and there is nothing to merge.
   if (!versions) {
-    return queryTable.findFirst({
+    const [doc] = await readRows(deps, table, {
       columns: adapterUtil.columnsParams({ table: rootTable, select }),
       ...byId,
       extras: translationsExtras({ table, tables, locale, defaultLocale, select }),
       with:
-        buildWithParam({ table, select, resolve, locale, fallback, tables, config }) || undefined
+        buildWithParam({ table, select, resolve, locale, fallback, tables, config }) || undefined,
+      limit: 1
     });
+    return doc;
   }
 
   // See findManyPrototypes for why the versions table's slug is castable.
   const versionsSlug = versions.slug as PrototypeSlug;
   const contentTable = baseTableName(versionsSlug);
 
-  const doc = await queryTable.findFirst({
+  const [doc] = await readRows(deps, table, {
     columns: adapterUtil.columnsParams({ table: rootTable, select }),
     ...byId,
+    limit: 1,
     with: {
       // The base row's own resolved references and address; the content row's come with
       // `buildWithParam`.
@@ -161,7 +163,7 @@ export const findManyPrototypes = async (
   deps: DepsWithConfig,
   args: FindManyArgs
 ): Promise<RawDoc[]> => {
-  const { db, tables, configCtx } = deps;
+  const { tables, configCtx } = deps;
   const { select, resolve, sort, limit, offset, locale, ownValuesOnly, config, versions } = args;
   // buildOrderByParam and buildWhereParam resolve fields against the config, so they take a
   // prototype slug. Registration guarantees this one is registered, hence is one.
@@ -186,7 +188,7 @@ export const findManyPrototypes = async (
 
     Object.keys(params).forEach((key) => params[key] === undefined && delete params[key]);
 
-    return await (db.query as Record<string, any>)[table].findMany({
+    return await readRows(deps, table, {
       columns: adapterUtil.columnsParams({ table: tables[table], select }),
       extras: translationsExtras({ table, tables, locale, defaultLocale, select }),
       ...params
@@ -230,7 +232,7 @@ export const findManyPrototypes = async (
   if (where) params.where = { RAW: where };
   Object.keys(params).forEach((key) => params[key] === undefined && delete params[key]);
 
-  const rawDocs = await (db.query as Record<string, any>)[table].findMany({
+  const rawDocs = await readRows(deps, table, {
     ...params,
     columns: adapterUtil.columnsParams({ table: tables[table], select }),
     with: {
@@ -260,7 +262,83 @@ export const findManyPrototypes = async (
         throw err;
       }
     })
-    .filter(Boolean);
+    .filter((doc) => doc !== false);
+};
+
+/** What one joined row holds at most, columns, extras and joins together: SQLite takes 127 arguments on `json_object`. */
+const JOINED_ROW_SIZE = 63;
+/** How many ids one query names: SQLite binds 32766 values at most. */
+const IDS_PER_QUERY = 1000;
+
+/** What a join puts in its row: its columns, its extras and its own joins. */
+const rowSize = (table: Dic, join: Dic) =>
+  (join.columns ? Object.keys(join.columns) : Object.keys(getColumns(table as never))).length +
+  Object.keys(join.extras ?? {}).length +
+  Object.keys(join.with ?? {}).length;
+
+/** Whether the rows of a join are read by a query of their own: it, or a join below it, is too wide. */
+const readsApart = (tables: Dic, name: string, join: Dic): boolean =>
+  name in tables &&
+  (rowSize(tables[name], join) > JOINED_ROW_SIZE ||
+    Object.entries<Dic>(join.with ?? {}).some(([below, one]) => readsApart(tables, below, one)));
+
+/**
+ * The rows of `table` for the `findMany` parameters `params`.
+ *
+ * Drizzle reads a joined row as one `json_object(key, value, …)`, which SQLite limits to 63 keys.
+ * A wider join keeps only its `id`, and its rows are read by a query of their own:
+ *
+ * ```ts
+ * // pages__versions holds 70 columns
+ * // 1. pages, with pages__versions as { id }    the join's where, order and limit pick the rows
+ * // 2. pages__versions where id in (…)          every column, and the row's own joins
+ * ```
+ */
+const readRows = async (deps: DepsWithConfig, table: string, params: Dic): Promise<RawDoc[]> => {
+  const { db, tables } = deps;
+
+  // The joins too wide to be read in this query. Most reads have none.
+  const apart = Object.entries<Dic>(params.with ?? {}).filter(([name, join]) =>
+    readsApart(tables, name, join)
+  );
+  // Each of them keeps what picks its rows (where, orderBy, limit) and reads their `id` alone.
+  const idsOnly = apart.map(([name, join]) => [
+    name,
+    { ...omit(['columns', 'extras', 'with'], join), columns: { id: true } }
+  ]);
+
+  // One query: the rows of `table`, with every join that fits.
+  // The cast: `table` is a plain string, and drizzle types `db.query` per table.
+  let rows: RawDoc[] = await (db.query as Record<string, any>)[table].findMany({
+    ...params,
+    with: params.with && { ...params.with, ...Object.fromEntries(idsOnly) }
+  });
+
+  for (const [name, join] of apart) {
+    // The ids the join picked, for all the rows together.
+    const ids: string[] = rows.flatMap((row) => row[name].map((picked: Dic) => picked.id));
+
+    // The full rows, by id, read 1000 ids at a time.
+    const full = new Map<string, Dic>();
+    for (let from = 0; from < ids.length; from += IDS_PER_QUERY) {
+      // Through `readRows` again: a join of these rows can be too wide as well.
+      const read = await readRows(deps, name, {
+        // `id` is read even under a `select` that leaves it out: the rows are matched on it.
+        columns: join.columns && { ...join.columns, id: true },
+        extras: join.extras,
+        with: join.with,
+        where: { id: { in: ids.slice(from, from + IDS_PER_QUERY) } }
+      });
+      for (const row of read) full.set(row.id, row);
+    }
+
+    // Each `{ id }` becomes its full row, in the order the join gave.
+    rows = rows.map((row) => ({
+      ...row,
+      [name]: row[name].flatMap((picked: Dic) => full.get(picked.id) ?? [])
+    }));
+  }
+  return rows;
 };
 
 /** What decides which documents a list holds; `findManyPrototypes` and `countPrototypes` share it. */

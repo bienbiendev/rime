@@ -386,3 +386,257 @@ describe('_translations', () => {
     ).toEqual(['fr']);
   });
 });
+
+/**
+ * Joined rows of 70 text columns, more than one `json_object` holds.
+ *
+ * ```
+ * wide   its versions rows
+ * loc    its locales rows
+ * deep   the locales rows of its versions rows
+ * blk    its blocks
+ * ```
+ */
+describe('a joined table of 70 text columns', () => {
+  const names = Array.from({ length: 70 }, (_, index) => `t${index + 1}`);
+  const textColumns = () => Object.fromEntries(names.map((name) => [name, text(name)]));
+  const columnsSql = names.map((name) => `\`${name}\` text`).join(', ');
+  /** `values('a2-')` -> `{ t1: 'a2-t1', …, t70: 'a2-t70' }` */
+  const values = (prefix: string) => Object.fromEntries(names.map((name) => [name, prefix + name]));
+
+  const id = () => text('id').primaryKey();
+  const ownerId = () => text('owner_id');
+  const localesRow = () => ({
+    id: id(),
+    locale: text('locale'),
+    ownerId: ownerId(),
+    ...textColumns()
+  });
+
+  const wideTables = {
+    wide: sqliteTable('wide', { id: id(), ...stamps }),
+    wide__versions: sqliteTable('wide__versions', {
+      id: id(),
+      ownerId: ownerId(),
+      status: text('status'),
+      ...textColumns(),
+      ...stamps
+    }),
+    loc: sqliteTable('loc', { id: id(), ...stamps }),
+    loc__$$locales: sqliteTable('loc__$$locales', localesRow()),
+    deep: sqliteTable('deep', { id: id(), ...stamps }),
+    deep__versions: sqliteTable('deep__versions', { id: id(), ownerId: ownerId(), ...stamps }),
+    deep__versions__$$locales: sqliteTable('deep__versions__$$locales', localesRow()),
+    blk: sqliteTable('blk', { id: id(), title: text('title'), ...stamps }),
+    blk__$blocks_big: sqliteTable('blk__$blocks_big', {
+      id: id(),
+      type: text('type'),
+      path: text('path'),
+      position: integer('position'),
+      ownerId: ownerId(),
+      ...textColumns()
+    })
+  };
+
+  const wideRelations = defineRelations(wideTables, (r) => ({
+    wide: {
+      wide__versions: r.many.wide__versions({ from: r.wide.id, to: r.wide__versions.ownerId })
+    },
+    loc: {
+      loc__$$locales: r.many.loc__$$locales({ from: r.loc.id, to: r.loc__$$locales.ownerId })
+    },
+    deep: {
+      deep__versions: r.many.deep__versions({ from: r.deep.id, to: r.deep__versions.ownerId })
+    },
+    deep__versions: {
+      deep__versions__$$locales: r.many.deep__versions__$$locales({
+        from: r.deep__versions.id,
+        to: r.deep__versions__$$locales.ownerId
+      })
+    },
+    blk: {
+      blk__$blocks_big: r.many.blk__$blocks_big({ from: r.blk.id, to: r.blk__$blocks_big.ownerId })
+    }
+  }));
+
+  const WIDE_MIGRATION = [
+    'CREATE TABLE `wide` (`id` text PRIMARY KEY, `created_at` integer, `updated_at` integer)',
+    `CREATE TABLE \`wide__versions\` (\`id\` text PRIMARY KEY, \`owner_id\` text, \`status\` text, ${columnsSql}, \`created_at\` integer, \`updated_at\` integer)`,
+    'CREATE TABLE `loc` (`id` text PRIMARY KEY, `created_at` integer, `updated_at` integer)',
+    `CREATE TABLE \`loc__$$locales\` (\`id\` text PRIMARY KEY, \`locale\` text, \`owner_id\` text, ${columnsSql})`,
+    'CREATE TABLE `deep` (`id` text PRIMARY KEY, `created_at` integer, `updated_at` integer)',
+    'CREATE TABLE `deep__versions` (`id` text PRIMARY KEY, `owner_id` text, `created_at` integer, `updated_at` integer)',
+    `CREATE TABLE \`deep__versions__$$locales\` (\`id\` text PRIMARY KEY, \`locale\` text, \`owner_id\` text, ${columnsSql})`,
+    'CREATE TABLE `blk` (`id` text PRIMARY KEY, `title` text, `created_at` integer, `updated_at` integer)',
+    `CREATE TABLE \`blk__$blocks_big\` (\`id\` text PRIMARY KEY, \`type\` text, \`path\` text, \`position\` integer, \`owner_id\` text, ${columnsSql})`
+  ];
+
+  const localizedFields = names.map((name) => textField(name).localized());
+  const configs: Record<string, object> = {
+    wide: {
+      slug: 'wide',
+      type: 'collection',
+      fields: [textField('status'), ...names.map((name) => textField(name))],
+      _versions: { slug: '$wide__versions' }
+    },
+    loc: { slug: 'loc', type: 'collection', fields: localizedFields },
+    deep: {
+      slug: 'deep',
+      type: 'collection',
+      fields: localizedFields,
+      _versions: { slug: '$deep__versions' }
+    },
+    blk: { slug: 'blk', type: 'collection', fields: [textField('title')] }
+  };
+
+  const wide = {
+    slug: 'wide',
+    versions: { slug: '$wide__versions' } as never,
+    config: configs.wide as never
+  };
+  const loc = { slug: 'loc', locale: 'fr', config: configs.loc as never };
+  const deep = {
+    slug: 'deep',
+    locale: 'en',
+    versions: { slug: '$deep__versions' } as never,
+    config: configs.deep as never
+  };
+  const blk = { slug: 'blk', config: configs.blk as never };
+
+  let plain: { db: any; tables: any; configCtx: never };
+  /** The same database, on a config in French (default) and English. */
+  let localized: typeof plain;
+
+  beforeAll(async () => {
+    const file = join(mkdtempSync(join(tmpdir(), 'rime-read-wide-')), 'test.sqlite');
+    const client = createClient({ url: `file:${file}` });
+    for (const statement of WIDE_MIGRATION) await client.execute(statement);
+    const db = drizzle({ client, relations: wideRelations });
+    const getBySlug = (slug: string) => configs[slug];
+
+    plain = {
+      db,
+      tables: wideTables,
+      configCtx: {
+        raw: {},
+        getBySlug,
+        getLocalesCodes: () => [],
+        getDefaultLocale: () => undefined
+      } as never
+    };
+    localized = {
+      db,
+      tables: wideTables,
+      configCtx: {
+        raw: { localization: { locales: [{ code: 'fr' }, { code: 'en' }], default: 'fr' } },
+        getBySlug,
+        getLocalesCodes: () => ['fr', 'en'],
+        getDefaultLocale: () => 'fr'
+      } as never
+    };
+
+    await db.insert(wideTables.wide).values([
+      { id: 'a', createdAt: new Date(1), updatedAt: new Date(2) },
+      { id: 'b', createdAt: new Date(3), updatedAt: new Date(3) }
+    ]);
+    await db.insert(wideTables.wide__versions).values([
+      { id: 'a1', ownerId: 'a', status: 'published', ...values('a1-'), updatedAt: new Date(1) },
+      { id: 'a2', ownerId: 'a', status: 'draft', ...values('a2-'), updatedAt: new Date(2) },
+      { id: 'b1', ownerId: 'b', status: 'published', ...values('b1-'), updatedAt: new Date(3) }
+    ]);
+    await db.insert(wideTables.loc).values([{ id: 'x' }]);
+    await db
+      .insert(wideTables.loc__$$locales)
+      .values([{ id: 'x-fr', ownerId: 'x', locale: 'fr', ...values('fr-') }]);
+    await db.insert(wideTables.deep).values([{ id: 'y' }]);
+    await db
+      .insert(wideTables.deep__versions)
+      .values([{ id: 'y1', ownerId: 'y', updatedAt: new Date(1) }]);
+    await db.insert(wideTables.deep__versions__$$locales).values([
+      { id: 'y1-fr', ownerId: 'y1', locale: 'fr', ...values('fr-') },
+      { id: 'y1-en', ownerId: 'y1', locale: 'en', ...values('en-') }
+    ]);
+    await db.insert(wideTables.blk).values([
+      { id: 'p', title: 'P' },
+      { id: 'q', title: 'Q' }
+    ]);
+    // Inserted out of position order
+    await db.insert(wideTables.blk__$blocks_big).values([
+      { id: 'p-1', ownerId: 'p', type: 'big', path: 'sections', position: 1, ...values('p1-') },
+      { id: 'q-0', ownerId: 'q', type: 'big', path: 'sections', position: 0, ...values('q0-') },
+      { id: 'p-0', ownerId: 'p', type: 'big', path: 'sections', position: 0, ...values('p0-') }
+    ]);
+  });
+
+  test('a versioned document answers every column of its newest row', async () => {
+    expect(await readPrototype(plain, { ...wide, id: 'a' })).toMatchObject({
+      id: 'a',
+      contentId: 'a2',
+      status: 'draft',
+      t1: 'a2-t1',
+      t70: 'a2-t70'
+    });
+  });
+
+  test('a versioned list answers every column of each newest row', async () => {
+    const docs = await findManyPrototypes(plain, { ...wide, sort: 't1' });
+    expect(docs.map((doc) => [doc.id, doc.contentId, doc.t70])).toEqual([
+      ['a', 'a2', 'a2-t70'],
+      ['b', 'b1', 'b1-t70']
+    ]);
+  });
+
+  test('a content filter picks the row, a select its columns, a sort the order', async () => {
+    const docs = await findManyPrototypes(plain, {
+      ...wide,
+      content: PUBLISHED as never,
+      select: ['t2'],
+      sort: '-t1'
+    });
+    expect(docs).toEqual([
+      { id: 'b', contentId: 'b1', t2: 'b1-t2' },
+      { id: 'a', contentId: 'a1', t2: 'a1-t2' }
+    ]);
+  });
+
+  test('a document with no row passing the content filter is not read', async () => {
+    const content = { where: { status: { equals: 'archived' } } } as never;
+    expect(await readPrototype(plain, { ...wide, id: 'a', content })).toBe(undefined);
+    expect(await findManyPrototypes(plain, { ...wide, content })).toEqual([]);
+  });
+
+  test('a list in a locale answers the whole locales row', async () => {
+    const docs = await findManyPrototypes(localized, loc);
+    expect(docs.map((doc) => [doc.id, doc.loc__$$locales])).toEqual([
+      ['x', [{ id: 'x-fr', ownerId: 'x', locale: 'fr', ...values('fr-') }]]
+    ]);
+  });
+
+  test('the locales rows of a versions row are read whole, alone and in a list', async () => {
+    const alone = await readPrototype(localized, { ...deep, id: 'y' });
+    expect(await findManyPrototypes(localized, deep)).toEqual([alone]);
+
+    const rows: any[] = alone!.deep__versions__$$locales;
+    expect(rows.toSorted((a, b) => a.id.localeCompare(b.id))).toEqual([
+      { id: 'y1-en', ownerId: 'y1', locale: 'en', ...values('en-') },
+      { id: 'y1-fr', ownerId: 'y1', locale: 'fr', ...values('fr-') }
+    ]);
+  });
+
+  test('each document answers its own blocks, in position order', async () => {
+    const docs = await findManyPrototypes(plain, { ...blk, sort: 'title' });
+    expect(
+      docs.map((doc) => [doc.id, doc.blk__$blocks_big.map((row: any) => [row.id, row.t70])])
+    ).toEqual([
+      [
+        'p',
+        [
+          ['p-0', 'p0-t70'],
+          ['p-1', 'p1-t70']
+        ]
+      ],
+      ['q', [['q-0', 'q0-t70']]]
+    ]);
+    expect(await readPrototype(plain, { ...blk, id: 'p' })).toEqual(docs[0]);
+  });
+});
