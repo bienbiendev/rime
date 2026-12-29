@@ -1,5 +1,19 @@
 # rimecms
 
+## 1.8.3
+
+### Patch Changes
+
+- [`4a787a3`](https://github.com/bienbiendev/rime/commit/4a787a34bf6194488584b530144191d0284eeaa9) - Fixed: closing the input (Ctrl-D) at the data-loss question of `rime generate` cancels the migration instead of applying it.
+
+- [`fb07466`](https://github.com/bienbiendev/rime/commit/fb07466428180a26aa7637ebd16afa7d52edf154) - Fixed: the label of a relation field sits as close to its field as the label of a select.
+
+- [`d56b4cc`](https://github.com/bienbiendev/rime/commit/d56b4cc42317a91397f941e375102f00e47fa6cd) - Fixed: a block or a tree item sent with an id the document does not hold is added as a new row, under a new id. Creating a document from the data of another one, as an import or a copy script does, left out its blocks and tree items without an error.
+
+- [`c23463f`](https://github.com/bienbiendev/rime/commit/c23463f51c25cdc3c5c6c37ef47530a24fcd9bee) - Fixed: a field changed from `text` to `richText` keeps its documents readable. A stored plain string reads as it is, and the editor opens it as a paragraph. Every read of such a document answered 500, the list included, and so did its deletion.
+
+- [`ed4cc20`](https://github.com/bienbiendev/rime/commit/ed4cc20b3a3ccb82d2d39853c4f356876f280325) - Fixed: a versioned document, a block, a tree item or the localized fields of a document can hold more than about 60 fields. Every read of such a document answered 500, and so did its creation, with `too many arguments on function json_object`.
+
 ## 1.8.2
 
 ### Patch Changes
