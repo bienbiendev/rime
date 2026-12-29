@@ -333,7 +333,7 @@ const withStoredRows = (data: Dic, stored: Dic, fields: FieldBuilder[]): Dic => 
 };
 
 /** Every saved block and tree item of `data`, at any depth, with the path it sits at. */
-function* savedRows(fields: FieldBuilder[], data: Dic) {
+export function* savedRows(fields: FieldBuilder[], data: Dic) {
   for (const { field, path, value } of walkValues(fields, data)) {
     for (const node of field.use.nodesFor(value)) {
       if (node.storage && isObjectLiteral(node.value) && isSaved(node.value)) {

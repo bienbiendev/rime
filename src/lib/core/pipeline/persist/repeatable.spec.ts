@@ -133,3 +133,33 @@ describe('diffRepeatables, moved', () => {
     expect(movedPath('menu.2.image', moves)).toBeNull();
   });
 });
+
+describe('diffRepeatables: a row with an id the store does not hold', () => {
+  const row = (id: string, position = 0) => ({
+    id,
+    path: 'layout',
+    position,
+    type: 'p',
+    text: 'x'
+  });
+
+  test('is added on a create, where nothing is stored', () => {
+    const diff = diffRepeatables([], [row('b1'), row('b2', 1)]);
+    expect(diff.toAdd.map((one) => one.id)).toEqual(['b1', 'b2']);
+    expect(diff).toMatchObject({ toDelete: [], toUpdate: [], moved: [] });
+  });
+
+  test('is added beside the stored rows, which are kept, updated, moved and deleted as before', () => {
+    const stored = [row('b1'), row('b2', 1), row('b3', 2)];
+    const diff = diffRepeatables(stored, [
+      row('other', 0),
+      { ...row('b2', 1), text: 'y' },
+      row('b1', 2)
+    ]);
+    expect(diff.toAdd.map((one) => one.id)).toEqual(['other']);
+    // b2 for its text, b1 for its position
+    expect(diff.toUpdate.map((one) => one.id)).toEqual(['b2', 'b1']);
+    expect(diff.toDelete.map((one) => one.id)).toEqual(['b3']);
+    expect(diff.moved).toEqual([{ path: 'layout', from: 'layout.0', to: 'layout.2' }]);
+  });
+});

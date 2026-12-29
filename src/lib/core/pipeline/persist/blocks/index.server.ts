@@ -61,7 +61,7 @@ export const saveBlocks = async (args: {
     );
   }
 
-  // Create new blocks (blocks without IDs or with temporary IDs)
+  // Create the blocks the store does not hold, each under a new id
   if (blocksDiff.toAdd.length) {
     await Promise.all(
       blocksDiff.toAdd.map((block) =>

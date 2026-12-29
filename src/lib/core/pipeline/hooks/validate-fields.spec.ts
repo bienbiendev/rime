@@ -752,7 +752,12 @@ describe('validateFields: a block row sent without a required field', () => {
 
   /** The data as the pipeline hands it to `validateFields`: its new rows completed. */
   const run = async (data: Record<string, unknown>, originalDoc?: { id: string }) => {
-    const completed = await completeNewRows({ config: { fields }, data, event: {} } as any);
+    const completed = await completeNewRows({
+      config: { fields },
+      data,
+      event: {},
+      context: { originalDoc }
+    } as any);
     return runValidate({ fields, data: (completed as any).data, user, originalDoc });
   };
 

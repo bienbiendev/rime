@@ -574,3 +574,68 @@ test('Should keep the stored text of a call_to_action block a PATCH sends withou
   const { doc } = await response.json();
   expect(doc.layout[0].title).toBe('Act now');
 });
+
+/****************************************************/
+/* ROWS OF ANOTHER DOCUMENT — a page created from the
+/* data of another one gets rows of its own
+/****************************************************/
+
+test('Should give a page created from another page data its own blocks and tree items', async ({
+  request
+}) => {
+  const headers = await signInSuperAdmin(request);
+  const created = await request.post(`${API_BASE_URL}/pages`, {
+    headers,
+    data: {
+      title: 'Rows source',
+      sections: [
+        { type: 'paragraph', text: richTextOf('Alpha content') },
+        { type: 'image', image: mediaAId },
+        {
+          type: 'grid',
+          title: 'Grid',
+          items: [{ type: 'paragraph', text: richTextOf('In the grid') }]
+        }
+      ],
+      links: [
+        { label: 'First', _children: [{ label: 'First child', _children: [] }] },
+        { label: 'Second', _children: [] }
+      ]
+    }
+  });
+  expect(created.status()).toBe(200);
+  const source = await readPage(request, (await created.json()).doc.id);
+
+  // The page as read, its row ids kept
+  const response = await request.post(`${API_BASE_URL}/pages`, {
+    headers,
+    data: { ...source, id: undefined, title: 'Rows copy' }
+  });
+  expect(response.status()).toBe(200);
+  const copy = await readPage(request, (await response.json()).doc.id);
+  expect(copy.id).not.toBe(source.id);
+
+  expect(copy.sections.map((block: any) => block.type)).toEqual(['paragraph', 'image', 'grid']);
+  expect(richTextToString(copy.sections[0].text)).toBe('Alpha content');
+  expect(refIds(copy.sections[1].image)).toEqual([mediaAId]);
+  expect(copy.sections[2].items).toHaveLength(1);
+  expect(richTextToString(copy.sections[2].items[0].text)).toBe('In the grid');
+  expect(copy.links.map((item: any) => item.label)).toEqual(['First', 'Second']);
+  expect(copy.links[0]._children.map((item: any) => item.label)).toEqual(['First child']);
+
+  /** The id of every block and tree item of the page. */
+  const rowIds = (doc: any) => [
+    ...idsOf(doc.sections),
+    ...idsOf(doc.sections[2].items),
+    ...idsOf(doc.links),
+    ...idsOf(doc.links[0]._children)
+  ];
+  const sourceIds = rowIds(source);
+  expect(rowIds(copy)).toHaveLength(sourceIds.length);
+  expect(rowIds(copy).filter((id) => sourceIds.includes(id))).toEqual([]);
+
+  // The source holds its own rows as before
+  const after = await readPage(request, source.id);
+  expect(after.sections).toEqual(source.sections);
+  expect(after.links).toEqual(source.links);
+});

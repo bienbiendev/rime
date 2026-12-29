@@ -20,7 +20,7 @@ export type RepeatablesDiff<R extends Row> = {
 /** Where a row sits: `sections.2`, `menu.0._children.1`. */
 export const placeOf = (row: Row) => `${row.path}.${row.position}`;
 
-/** A row the store holds: a string id that is not a temporary one. */
+/** A row with a saved id: a string that is not a temporary one. The id may be another document's. */
 export const isSaved = <R extends Row>(row: R): row is SavedRow<R> =>
   typeof row.id === 'string' && row.id !== '' && !isTempId(row.id);
 
@@ -42,25 +42,23 @@ const changesRow = (stored: Dic, incoming: Dic) =>
   });
 
 /**
- * What a save does to the stored rows: add the new ones, delete the stored ones it no longer sends,
- * update the ones whose values changed, and where each kept row moved. `stored` holds the rows
- * inside the saved paths only.
+ * What a save does to the stored rows: add the rows the store does not hold (no id, a temporary
+ * id, or the id of another document's row), delete the stored ones it no longer sends, update the
+ * ones whose values changed, and where each kept row moved. `stored` holds the rows inside the
+ * saved paths only.
  */
 export function diffRepeatables<R extends Row>(stored: R[], incoming: R[]): RepeatablesDiff<R> {
-  const sentIds = new Set(incoming.filter(isSaved).map((row) => row.id));
+  const storedById = new Map(stored.filter(isSaved).map((row) => [row.id, row]));
+  const isStored = (row: R): row is SavedRow<R> => isSaved(row) && storedById.has(row.id);
+  const kept = incoming.filter(isStored).map((row) => ({ row, match: storedById.get(row.id)! }));
+  const keptIds = new Set(kept.map(({ row }) => row.id));
   return {
-    toAdd: incoming.filter((row) => !isSaved(row)),
-    toDelete: stored.filter(isSaved).filter((row) => !sentIds.has(row.id)),
-    toUpdate: incoming.filter(isSaved).filter((row) => {
-      const match = stored.find((candidate) => candidate.id === row.id);
-      return !!match && changesRow(match, row);
-    }),
-    moved: incoming.filter(isSaved).flatMap((row) => {
-      const match = stored.find((candidate) => candidate.id === row.id);
-      return match && placeOf(match) !== placeOf(row)
-        ? [{ path: row.path!, from: placeOf(match), to: placeOf(row) }]
-        : [];
-    })
+    toAdd: incoming.filter((row) => !isStored(row)),
+    toDelete: [...storedById.values()].filter((row) => !keptIds.has(row.id)),
+    toUpdate: kept.filter(({ row, match }) => changesRow(match, row)).map(({ row }) => row),
+    moved: kept
+      .filter(({ row, match }) => placeOf(match) !== placeOf(row))
+      .map(({ row, match }) => ({ path: row.path!, from: placeOf(match), to: placeOf(row) }))
   };
 }
 

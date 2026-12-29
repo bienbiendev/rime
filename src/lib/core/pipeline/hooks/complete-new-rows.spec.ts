@@ -16,14 +16,15 @@ const fields = [
   tree('menu').fields(text('label'), text('url').defaultValue('/'))
 ];
 
-const complete = async (data: Dic) =>
+/** The data after the hook: of a create, or of an update of `originalDoc`. */
+const complete = async (data: Dic, originalDoc?: Dic) =>
   (
     (await completeNewRows({
       config: { fields },
       data,
       event: {},
-      operation: 'create',
-      context: {}
+      operation: originalDoc ? 'update' : 'create',
+      context: { originalDoc }
     } as any)) as any
   ).data;
 
@@ -32,15 +33,26 @@ test('a new block gets the fields it did not send: its default, else null', asyn
   expect(layout[0]).toMatchObject({ type: 'cta', title: null, label: 'Go' });
 });
 
-test('a row with a temporary id is completed, a row with a saved id comes back as sent', async () => {
-  const { layout } = await complete({
+test('a row with a temporary id is completed, a row the document holds comes back as sent', async () => {
+  const stored = { id: 'p1', layout: [{ id: 'b1', type: 'cta', title: 'Act', label: 'Now' }] };
+  const data = {
     layout: [
       { id: 'temp-a1', type: 'cta' },
       { id: 'b1', type: 'cta' }
     ]
-  });
+  };
+  const { layout } = await complete(data, stored);
   expect(layout[0]).toMatchObject({ id: 'temp-a1', title: null, label: 'Go' });
   expect(layout[1]).toEqual({ id: 'b1', type: 'cta' });
+});
+
+test('a row with an id the document does not hold is completed', async () => {
+  const created = await complete({ layout: [{ id: 'b1', type: 'cta' }] });
+  expect(created.layout[0]).toMatchObject({ id: 'b1', title: null, label: 'Go' });
+
+  const stored = { id: 'p1', layout: [{ id: 'b1', type: 'cta', title: 'Act', label: 'Now' }] };
+  const updated = await complete({ layout: [{ id: 'b9', type: 'cta' }] }, stored);
+  expect(updated.layout[0]).toMatchObject({ id: 'b9', title: null, label: 'Go' });
 });
 
 test('a new tree item and a new child under _children are completed', async () => {
@@ -54,9 +66,10 @@ test('a new row in a nested list is completed, inside a new row or a saved one',
   expect(fresh.layout[0]).toMatchObject({ title: null });
   expect(fresh.layout[0].items[0]).toMatchObject({ type: 'paragraph', text: null });
 
-  const saved = await complete({
-    layout: [{ id: 'b1', type: 'grid', items: [{ type: 'paragraph' }] }]
-  });
+  const saved = await complete(
+    { layout: [{ id: 'b1', type: 'grid', items: [{ type: 'paragraph' }] }] },
+    { id: 'p1', layout: [{ id: 'b1', type: 'grid', title: 'Grid', items: [] }] }
+  );
   expect(saved.layout[0]).not.toHaveProperty('title');
   expect(saved.layout[0].items[0]).toMatchObject({ type: 'paragraph', text: null });
 });
