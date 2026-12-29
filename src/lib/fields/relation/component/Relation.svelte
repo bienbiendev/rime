@@ -303,7 +303,6 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--rz-size-2);
-    min-height: var(--rz-size-7);
     margin-bottom: var(--rz-size-2);
 
     :global(.rz-field-label) {
@@ -312,11 +311,13 @@
     }
   }
 
-  /* Ghost buttons on the label's line, quiet until hovered. */
+  /* Ghost buttons on the label's line, quiet until hovered. The line keeps the label's height:
+     the buttons overflow it. */
   .rz-field-relation__actions {
     display: flex;
     align-items: center;
     gap: var(--rz-size-0-5);
+    margin-block: --size(-1.5);
     margin-right: --size(-2);
 
     :global(.rz-button) {
