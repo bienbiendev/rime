@@ -1,5 +1,6 @@
 import { defineConfig } from '@playwright/test';
 import path from 'path';
+import { panelUrl } from '../util.js';
 
 /**
  * Test config for consumer-apps that install rimecms.
@@ -27,7 +28,10 @@ export default defineConfig({
   webServer: {
     command: process.env.CONSUMER_SERVER_COMMAND!,
     cwd: process.env.CONSUMER_SERVER_CWD,
-    port: PORT,
+    // Waits for the sign-in page to answer. A fresh app bundles its dependencies on the first
+    // request, which takes longer than the 30 s a test hook has.
+    url: panelUrl('sign-in'),
+    timeout: 180000,
     reuseExistingServer: false,
     stdout: 'pipe',
     stderr: 'pipe'
