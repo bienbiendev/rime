@@ -1,5 +1,13 @@
 # rimecms
 
+## 1.8.4
+
+### Patch Changes
+
+- Fixed: `rime build` copies the project's `pnpm-workspace.yaml` into `./app`, so the install there follows the same pnpm settings as the project. Without it, pnpm 11 refused the install in `./app` with `ERR_PNPM_IGNORED_BUILDS`.
+
+- Fixed: a new install or an update no longer takes `@lucide/svelte` 1.97.0, a version that cannot be imported. rimecms now asks for a version below 1.97.0, and `rime init` installs `~1.96.0`. A project that already holds 1.97.0 sets `@lucide/svelte` back to `~1.96.0` in its own `package.json`.
+
 ## 1.8.3
 
 ### Patch Changes
