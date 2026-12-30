@@ -27,9 +27,9 @@ const installCommands = {
 } as const;
 
 /**
- * Runs `vite build` and packs a deployable ./app: the build, package.json and an index.js server
- * (templates/build.ts). `withStorage` adds ./storage, `withEnv` a production .env. Prints the
- * commands to run next.
+ * Runs `vite build` and packs a deployable ./app: the build, package.json, the project's
+ * pnpm-workspace.yaml when it has one, and an index.js server (templates/build.ts). `withStorage`
+ * adds ./storage, `withEnv` a production .env. Prints the commands to run next.
  */
 export const build = async (args: { withEnv?: boolean; withStorage?: boolean }) => {
   const bun = usesBunScripts();
@@ -82,6 +82,12 @@ export const build = async (args: { withEnv?: boolean; withStorage?: boolean }) 
   // Copy package.json
   copyFileSync('./package.json', './app/package.json');
   logger.debug('[✓] package.json copied');
+
+  // pnpm keeps its install settings there: the packages allowed to run a build script, the overrides
+  if (existsSync('./pnpm-workspace.yaml')) {
+    copyFileSync('./pnpm-workspace.yaml', './app/pnpm-workspace.yaml');
+    logger.debug('[✓] pnpm-workspace.yaml copied');
+  }
 
   // storage/: the database and the uploads
   if (args.withStorage) {

@@ -68,6 +68,22 @@ describe('rime build', () => {
     expect(exists('app/storage')).toBe(false);
   });
 
+  it('copies pnpm-workspace.yaml, where pnpm keeps its install settings', async () => {
+    writeFileSync(join(root, 'pnpm-workspace.yaml'), 'strictDepBuilds: false\n');
+
+    await build({});
+
+    expect(readFileSync(join(root, 'app/pnpm-workspace.yaml'), 'utf-8')).toBe(
+      'strictDepBuilds: false\n'
+    );
+  });
+
+  it('writes no pnpm-workspace.yaml for a project that has none', async () => {
+    await build({});
+
+    expect(exists('app/pnpm-workspace.yaml')).toBe(false);
+  });
+
   it('writes a server that imports the build and nothing to install', async () => {
     await build({});
 
