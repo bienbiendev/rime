@@ -22,7 +22,8 @@ type PMConfig = Record<
   }
 >;
 
-const deps = ['@lucide/svelte', 'sharp'];
+// The icons stay on 1.96: `@lucide/svelte` 1.97.0 cannot be imported
+const deps = ['@lucide/svelte@~1.96.0', 'sharp'];
 // Both packs build with adapter-node: the Bun pack runs the same server on Bun
 export const SVELTEKIT_ADAPTER = '@sveltejs/adapter-node';
 const devDeps = [SVELTEKIT_ADAPTER];
