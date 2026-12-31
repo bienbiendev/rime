@@ -4,6 +4,8 @@
 
   type Props = {
     title: string;
+    /** Where the title leads. */
+    href?: string;
     icon?: Component<IconProps>;
     /** How many documents the card stands for, after the title. */
     count?: number | null;
@@ -11,16 +13,24 @@
     actions?: Snippet;
     children: Snippet;
   };
-  const { title, icon: Icon, count, description, actions, children }: Props = $props();
+  const { title, href, icon: Icon, count, description, actions, children }: Props = $props();
 </script>
+
+{#snippet name()}
+  {#if Icon}
+    <Icon size={14} aria-hidden="true" />
+  {/if}
+  {title}
+{/snippet}
 
 <section class="rz-dashboard-card">
   <header class="rz-dashboard-card__head">
     <h2 class="rz-dashboard-card__title">
-      {#if Icon}
-        <Icon size={14} aria-hidden="true" />
+      {#if href}
+        <a class="rz-dashboard-card__link" {href}>{@render name()}</a>
+      {:else}
+        {@render name()}
       {/if}
-      {title}
       {#if typeof count === 'number'}
         <span class="rz-dashboard-card__count">{count}</span>
       {/if}
@@ -53,7 +63,7 @@
     align-items: center;
     gap: var(--rz-size-2);
     min-height: --size(10.5);
-    padding: 0 var(--rz-size-1-5) 0 var(--rz-size-3-5);
+    padding: 0 var(--rz-size-2-5) 0 var(--rz-size-3-5);
   }
 
   .rz-dashboard-card__title {
@@ -68,6 +78,22 @@
     }
   }
 
+  .rz-dashboard-card__link {
+    display: flex;
+    align-items: center;
+    gap: var(--rz-size-2);
+    border-radius: var(--rz-radius-sm);
+
+    &:hover {
+      text-decoration: underline;
+      text-underline-offset: 0.2em;
+    }
+
+    &:focus-visible {
+      @mixin focus-ring;
+    }
+  }
+
   .rz-dashboard-card__count {
     color: var(--rz-fg-subtle);
     font-size: var(--rz-text-sm);
@@ -78,6 +104,7 @@
   .rz-dashboard-card__description {
     min-width: 0;
     color: var(--rz-fg-subtle);
+    font-size: var(--rz-text-sm);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -88,5 +115,19 @@
     align-items: center;
     gap: var(--rz-size-0-5);
     margin-left: auto;
+
+    /* A button of the head is as small as the head's text. */
+    :global(.rz-button) {
+      gap: var(--rz-size-1);
+      height: var(--rz-size-7);
+      padding: 0 var(--rz-size-2-5) 0 var(--rz-size-2);
+      border-radius: var(--rz-radius-md);
+      font-size: var(--rz-text-sm);
+    }
+
+    :global(.rz-button svg) {
+      width: var(--rz-size-3);
+      height: var(--rz-size-3);
+    }
   }
 </style>

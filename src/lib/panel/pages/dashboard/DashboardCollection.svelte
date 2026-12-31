@@ -10,11 +10,11 @@
   import BulkUploadDialog from '#lib/panel/components/sections/collection/bulk-upload/BulkUploadDialog.svelte';
   import GridItem from '#lib/panel/components/sections/collection/grid/grid-item/GridItem.svelte';
   import { titleOrUntitled } from '#lib/panel/util/title.js';
-  import ButtonCreate from '#lib/panel/components/sections/collection/header/ButtonCreate.svelte';
   import Button from '#lib/panel/components/ui/button/button.svelte';
   import { getConfigContext } from '#lib/panel/context/config.svelte.js';
   import { capitalize } from '#lib/util/string.js';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
+  import Plus from '@lucide/svelte/icons/plus';
   import Upload from '@lucide/svelte/icons/upload';
   import DashboardCard from './DashboardCard.svelte';
   import DashboardRow from './DashboardRow.svelte';
@@ -50,27 +50,22 @@
 
 <DashboardCard
   title={entry.title}
+  href={entry.link}
   icon={config.raw.icons[entry.slug]}
   count={entry.count}
   description={entry.description}
 >
   {#snippet actions()}
     {#if entry.canCreate && isUpload}
-      <Button
-        variant="outline"
-        size="icon-sm"
-        icon={Upload}
-        aria-label={t__('common.collection_upload')}
-        title={t__('common.collection_upload')}
-        onclick={() => (uploadOpen = true)}
-      />
+      <Button variant="outline" size="sm" icon={Upload} onclick={() => (uploadOpen = true)}>
+        {t__('common.collection_upload')}
+      </Button>
     {:else if entry.canCreate}
-      <ButtonCreate config={collectionConfig} size="sm" variant="outline" />
+      <!-- "Create", then the collection's name for a screen reader: "Create Page". -->
+      <Button variant="outline" size="sm" icon={Plus} href={createHref}>
+        {t__('common.create')}<span class="rz-sr-only"> {collectionConfig.label.singular}</span>
+      </Button>
     {/if}
-    <a class="rz-dashboard-collection__more" href={entry.link}>
-      {t__('common.view_all')}<span class="rz-sr-only"> {entry.title}</span>
-      <ChevronRight size={12} aria-hidden="true" />
-    </a>
   {/snippet}
 
   {#if docs.length === 0}
@@ -114,6 +109,13 @@
       {/each}
     </ul>
   {/if}
+
+  {#if docs.length}
+    <a class="rz-dashboard-collection__more" href={entry.link}>
+      {t__('common.view_all')}<span class="rz-sr-only"> {entry.title}</span>
+      <ChevronRight size={12} aria-hidden="true" />
+    </a>
+  {/if}
 </DashboardCard>
 
 {#if entry.canCreate && isUpload}
@@ -123,16 +125,16 @@
 <style type="postcss">
   @import '../../style/mixins/index.css';
 
+  /* The last row of the card. */
   .rz-dashboard-collection__more {
-    display: inline-flex;
+    display: flex;
     align-items: center;
     gap: var(--rz-size-0-5);
-    height: var(--rz-size-7);
-    padding: 0 var(--rz-size-1-5) 0 var(--rz-size-2);
-    border-radius: var(--rz-radius-sm);
+    min-height: --size(8.5);
+    padding: 0 var(--rz-size-3-5);
+    box-shadow: inset 0 1px 0 var(--rz-border);
     color: var(--rz-fg-muted);
     font-size: var(--rz-text-sm);
-    white-space: nowrap;
 
     &:hover {
       background-color: var(--rz-bg-hover);
@@ -140,7 +142,10 @@
     }
 
     &:focus-visible {
-      @mixin focus-ring;
+      outline: none;
+      box-shadow:
+        inset 0 1px 0 var(--rz-border),
+        inset 0 0 0 2px var(--rz-accent-border);
     }
   }
 

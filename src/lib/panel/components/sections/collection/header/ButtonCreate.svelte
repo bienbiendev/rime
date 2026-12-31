@@ -7,12 +7,10 @@
 
   type Props = {
     config: BuiltCollection;
-    /** `sm`: an icon alone. `default`: an icon and the label. */
-    size?: 'sm' | 'default';
     /** The button's look; `default` is the primary one. */
     variant?: 'default' | 'outline' | 'secondary' | 'ghost';
   };
-  const { config, size = 'default', variant = 'default' }: Props = $props();
+  const { config, variant = 'default' }: Props = $props();
 
   const buttonLabel = $derived(
     config.label.create || t__(`common.create_new`, config.label.singular)
@@ -21,17 +19,6 @@
   const createPathname = $derived(createPath(config));
 </script>
 
-{#if size === 'sm'}
-  <Button
-    {variant}
-    size="icon-sm"
-    icon={Plus}
-    href={createPathname}
-    aria-label={buttonLabel}
-    title={buttonLabel}
-  />
-{:else}
-  <Button {variant} size="sm" icon={Plus} href={createPathname}>
-    {buttonLabel}
-  </Button>
-{/if}
+<Button {variant} size="sm" icon={Plus} href={createPathname}>
+  {buttonLabel}
+</Button>
