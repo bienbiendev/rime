@@ -5,6 +5,7 @@ import SlidersVertical from '@lucide/svelte/icons/sliders-vertical';
 import { adapterSqlite } from '#lib/adapter-sqlite/index.server.js';
 import { rime } from '$rime/config';
 import { Apps } from './app';
+import Widget from './components/Widget.svelte';
 import { Informations } from './informations';
 import { Medias } from './medias';
 import { Navigation } from './navigation';
@@ -29,6 +30,9 @@ export default rime({
     roles: [{ value: 'editor' }]
   },
   panel: {
+    components: {
+      widgets: [{ component: Widget }, { component: Widget, placement: 'bottom-right' }]
+    },
     navigation: {
       groups: [
         { label: 'content', icon: BookType },

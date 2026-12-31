@@ -22,6 +22,7 @@ import Area from './pages/area/Area.svelte';
 import CollectionDoc from './pages/collection-document/CollectionDocument.svelte';
 import Collection from './pages/collection/Collection.svelte';
 import Dashboard from './pages/dashboard/Dashboard.svelte';
+import DashboardCard from './pages/dashboard/DashboardCard.svelte';
 import Live from './pages/live/Live.svelte';
 import type { Route } from './types.js';
 import { populate } from '#lib/fields/relation/populate.js';
@@ -34,6 +35,8 @@ export {
   Collection,
   CollectionDoc,
   Dashboard,
+  // The card a dashboard widget wraps itself in
+  DashboardCard,
   Doc,
   Field,
   Input,

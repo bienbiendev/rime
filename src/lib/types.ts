@@ -18,7 +18,7 @@ export type {
   SanitizedConfigClient
 } from './core/config/types.js';
 export type { AdditionalStaffConfig } from './core/auth/types.js';
-export type { CustomPanelRoute } from './core/panel/types.js';
+export type { CustomPanelRoute, DashboardWidget } from './core/panel/types.js';
 export type { ImageSizesConfig } from './core/prototype/collection/upload/types.js';
 export type { LocaleConfig, LocalizationConfig } from './core/locale/types.js';
 

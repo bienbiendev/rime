@@ -13,6 +13,7 @@
   import DashboardCollection from './DashboardCollection.svelte';
   import DashboardRow from './DashboardRow.svelte';
   import { formatDay, greetingKey } from './time.js';
+  import type { DashboardWidget } from '#lib/core/panel/types.js';
   import type { DashboardEntry } from './types.js';
 
   type CollectionEntry = Extract<DashboardEntry, { prototype: 'collection' }>;
@@ -40,7 +41,17 @@
   const isPeople = (entry: CollectionEntry) => !!config.getCollection(entry.slug).auth;
   const contents = $derived(collections.filter((entry) => !isPeople(entry)));
   const people = $derived(collections.filter(isPeople));
-  const hasSide = $derived(areas.length > 0 || people.length > 0);
+
+  // The widgets of one corner, 'top-left' for a widget that names none.
+  const widgetsAt = (placement: NonNullable<DashboardWidget['placement']>) =>
+    (config.raw.panel.components.widgets || []).filter(
+      (widget) => (widget.placement || 'top-left') === placement
+    );
+  const hasWidgets = (side: 'left' | 'right') =>
+    widgetsAt(`top-${side}`).length > 0 || widgetsAt(`bottom-${side}`).length > 0;
+
+  const hasMain = $derived(contents.length > 0 || hasWidgets('left'));
+  const hasSide = $derived(areas.length > 0 || people.length > 0 || hasWidgets('right'));
 
   // Saturday, September 26 · 3 drafts waiting
   const metaLine = $derived.by(() => {
@@ -51,6 +62,12 @@
     return `${day} · ${t__(key, String(drafts))}`;
   });
 </script>
+
+{#snippet widgets(placement: NonNullable<DashboardWidget['placement']>)}
+  {#each widgetsAt(placement) as { component: Widget }, index (index)}
+    <Widget />
+  {/each}
+{/snippet}
 
 <Page>
   {#snippet main()}
@@ -79,18 +96,21 @@
         {#if !CustomDashBoard}
           <div
             class="rz-dashboard__content"
-            class:rz-dashboard__content--split={contents.length > 0 && hasSide}
+            class:rz-dashboard__content--split={hasMain && hasSide}
           >
-            {#if contents.length}
+            {#if hasMain}
               <div class="rz-dashboard__collections">
+                {@render widgets('top-left')}
                 {#each contents as entry (entry.slug)}
                   <DashboardCollection {entry} {now} />
                 {/each}
+                {@render widgets('bottom-left')}
               </div>
             {/if}
 
             {#if hasSide}
               <div class="rz-dashboard__areas">
+                {@render widgets('top-right')}
                 {#if areas.length}
                   <DashboardCard title={t__('common.areas')} icon={areasIcon}>
                     <ul>
@@ -112,6 +132,7 @@
                 {#each people as entry (entry.slug)}
                   <DashboardCollection {entry} {now} />
                 {/each}
+                {@render widgets('bottom-right')}
               </div>
             {/if}
           </div>

@@ -4,6 +4,7 @@ import type {
   PanelConfig,
   CollectionPanelConfig,
   CustomPanelRoute,
+  DashboardWidget,
   NavigationConfig
 } from '#lib/core/panel/types.js';
 import type { CacheConfig } from '#lib/core/plugins/cache/types.js';
@@ -369,6 +370,7 @@ export type BuiltConfig = {
       header: Component[];
       collectionHeader?: Component<{ config: BuiltCollectionClient }>[];
       dashboard?: Component<{ entries: DashboardEntry[]; user?: User }>;
+      widgets?: DashboardWidget[];
     };
     css?: string;
     /** The panel language. 'en' when none is set. */
@@ -394,6 +396,7 @@ export type BuiltConfigClient = Omit<BuiltConfig, ServerConfigProps | 'panel'> &
       header: Component[];
       collectionHeader?: Component<{ config: BuiltCollectionClient }>[];
       dashboard?: Component<{ entries: DashboardEntry[]; user?: User }>;
+      widgets?: DashboardWidget[];
     };
   };
 };

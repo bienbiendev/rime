@@ -28,6 +28,8 @@ export type PanelConfig = {
     collectionHeader?: Component<{ config: BuiltCollectionClient }>[];
     /** Full dashboard component */
     dashboard?: Component<{ entries: DashboardEntry[]; user?: User }>;
+    /** Dashboard widgets */
+    widgets?: DashboardWidget[];
   };
   /** a relative path from the "static" directory or an external url
    * @example
@@ -65,6 +67,21 @@ export type CollectionPanelConfig<Doc = any> =
         thumbnail?: Component<{ doc: Doc }>;
       };
     };
+
+/**
+ * A widget of the dashboard, and the corner it takes. `left` is the wide column, with the
+ * collections; `right` the narrow one, with the areas. `top` comes before rime's own cards,
+ * `bottom` after them.
+ *
+ * ```ts
+ * widgets: [{ component: Stats }, { component: Help, placement: 'bottom-right' }]
+ * ```
+ */
+export type DashboardWidget = {
+  component: Component;
+  /** `'top-left'` when none is set. */
+  placement?: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
+};
 
 export type CustomPanelRoute = {
   group?: string;
