@@ -247,6 +247,7 @@
 
         {#snippet bottomLeft()}
           <SearchInput />
+          <DisplayMode />
           {#if !collection.isNested()}
             {#if collection.hasDraft}
               <FilterMenu
@@ -264,9 +265,6 @@
                 onchange={(value) => (collection.kindFilter = value as KindFilter)}
               />
             {/if}
-          {/if}
-          <DisplayMode />
-          {#if !collection.isNested()}
             <SelectUI />
           {/if}
         {/snippet}
