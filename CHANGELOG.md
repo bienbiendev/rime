@@ -1,5 +1,17 @@
 # rimecms
 
+## 1.8.5
+
+### Patch Changes
+
+- Changed: the header of a dashboard card holds its title, now a link to the collection, and one small labelled button, "Create" or "Upload". "View all" moves to the foot of the card, and shows once the collection has a document.
+
+- Added: `panel.components.widgets` takes the widgets the dashboard shows, each as `{ component, placement }`. `placement` is `'top-left'` (the default), `'top-right'`, `'bottom-left'` or `'bottom-right'`: left is the column of the collections, right the column of the areas. A plugin appends its own in `configure`, and `DashboardCard` from `rimecms/panel` gives a widget the look of the other cards.
+
+- Changed: on a collection's list page, the list / grid / tree switch stands right after the search, so it no longer moves when a filter changes or hides.
+
+- Added: a collection's `panel.grid.thumbnail` takes a component that fills the thumbnail of its grid cards, in place of the image or the collection icon. It receives the document as `doc`, so an event can show its date.
+
 ## 1.8.4
 
 ### Patch Changes
