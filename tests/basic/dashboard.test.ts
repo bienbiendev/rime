@@ -30,18 +30,14 @@ test('A collection card offers a labelled button to create a document', async ({
   await expect(create).toHaveAttribute('href', panelPath('news', 'create'));
 });
 
-// The staff card always lists a document: the admin the suite signs in as.
+// The staff card always lists a document: the admin the suite signs in as. `users` is titled
+// "Users" too, so the card is found by where its "View all" leads.
 test('A collection card leads to its list from its title and from "View all"', async ({ page }) => {
-  const card = page
-    .locator('.rz-dashboard-card', { has: page.locator('.rz-dashboard-row') })
-    .filter({
-      has: page.locator('.rz-dashboard-card__title', { hasText: 'Users' })
-    });
+  const viewAll = page.locator(`.rz-dashboard-collection__more[href="${panelPath('staff')}"]`);
+  const card = page.locator('.rz-dashboard-card', { has: viewAll });
+
+  await expect(viewAll).toHaveAccessibleName('View all Users');
   await expect(card.locator('.rz-dashboard-card__title a')).toHaveAttribute(
-    'href',
-    panelPath('staff')
-  );
-  await expect(card.getByRole('link', { name: 'View all Users' })).toHaveAttribute(
     'href',
     panelPath('staff')
   );
