@@ -37,7 +37,7 @@ export type PanelConfig = {
   css?: string;
 };
 
-export type CollectionPanelConfig =
+export type CollectionPanelConfig<Doc = any> =
   | false
   | {
       /** Description for the collection, shown on its dashboard card */
@@ -53,6 +53,17 @@ export type CollectionPanelConfig =
             maxEntries?: number;
           }
         | false;
+      /** Grid view settings */
+      grid?: {
+        /**
+         * Fills the thumbnail frame of a card, in place of the image or the collection icon.
+         *
+         * ```ts
+         * panel: { grid: { thumbnail: EventDate } }
+         * ```
+         */
+        thumbnail?: Component<{ doc: Doc }>;
+      };
     };
 
 export type CustomPanelRoute = {

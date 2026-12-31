@@ -30,6 +30,7 @@
   const locale = getLocaleContext();
   const isUploadCollection = $derived(isUploadConfig(config));
   const hasDraft = $derived(!!(config.versions && config.versions.draft));
+  const Thumbnail = $derived(config.panel ? config.panel.grid?.thumbnail : undefined);
 
   // A file's own type, else the one its thumbnail's extension names: a page shows its image.
   const mimeType = $derived.by(() => {
@@ -75,7 +76,9 @@
 
 {#snippet body()}
   <span class="rz-grid-item__thumb">
-    {#if isImage}
+    {#if Thumbnail}
+      <Thumbnail {doc} />
+    {:else if isImage}
       <img
         class="rz-grid-item__image"
         class:rz-grid-item__image--contain={contain}
@@ -106,7 +109,8 @@
 
 <!--
   A card: the thumbnail, or the file type or the collection icon, the name, then the size and type
-  or the last edit. While picking, a click picks it.
+  or the last edit. A collection's `panel.grid.thumbnail` fills the thumbnail frame instead. While
+  picking, a click picks it.
 -->
 <div
   class="rz-grid-item"

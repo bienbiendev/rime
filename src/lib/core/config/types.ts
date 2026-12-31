@@ -224,7 +224,7 @@ export type Collection<S> = {
   /** Whether the collection support file upload */
   upload?: boolean | UploadConfig;
   /** Panel configuration, set false to hide the collection from the panel */
-  panel?: CollectionPanelConfig;
+  panel?: CollectionPanelConfig<S extends keyof RegisterCollection ? RegisterCollection[S] : any>;
 } & PrototypeConfig;
 
 export type Area<S> = PrototypeConfig & {

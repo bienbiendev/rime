@@ -9,6 +9,7 @@ import {
 } from '#lib/fields/rich-text/client.js';
 import { Collection } from '$rime/config';
 import { buildNewsUrl } from '$rime/modules:+rime/news';
+import NewsDate from '../components/NewsDate.svelte';
 import LoremFeature from '../lorem-fill.js';
 
 import { access } from '#lib/core/auth/access.js';
@@ -42,7 +43,8 @@ export const News = Collection.create('news', {
   icon: NotebookText,
   panel: {
     description: 'Create article for your readers',
-    group: 'content'
+    group: 'content',
+    grid: { thumbnail: NewsDate }
   },
   fields: [tabs(tabNewsAttributes, tabWriter)],
   live: true,
